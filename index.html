@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<meta name="theme-color" content="#14284b">
+<title>ระบบโฮมรูมและสร้างรายงาน 2569</title>
+<link rel="icon" href="assets/images/logo.png">
+<link rel="apple-touch-icon" href="assets/images/logo.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand"><img src="assets/images/logo.png" alt=""><div><b>HOMEROOM</b><small>บันทึกและรายงานโฮมรูม</small></div></div>
+    <nav id="nav"></nav>
+  </aside>
+  <div id="scrim"></div>
+  <div id="main">
+    <header id="topbar">
+      <button class="icon-btn" id="btnMenu" aria-label="เมนู">☰</button>
+      <label class="top-class"><span>ห้องที่ทำงาน</span><select id="topClass"></select></label>
+      <span id="saveState" aria-live="polite"></span>
+      <button class="btn small" id="btnSave">💾 <span>บันทึก</span></button>
+      <button class="icon-btn" id="btnTheme" aria-label="สลับโหมดสว่าง/มืด">🌓</button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </div>
+  <nav id="bottomnav"></nav>
+</div>
+<div id="modalRoot"></div>
+<div id="toasts"></div>
+<div id="preview" hidden>
+  <div class="preview-bar">
+    <b id="previewTitle"></b>
+    <span class="grow"></span>
+    <button class="btn" id="btnPrint">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+    <button class="btn ghost" id="btnClosePreview">ปิด</button>
+  </div>
+  <p class="preview-hint">ในหน้าต่างพิมพ์: เลือก “บันทึกเป็น PDF” · กระดาษ A4 · ขอบ “ไม่มี” · เปิด “กราฟิกพื้นหลัง” · ปิด “หัวกระดาษและท้ายกระดาษ”</p>
+  <div id="pages"></div>
+</div>
+<noscript>กรุณาเปิดใช้งาน JavaScript</noscript>
+<script src="js/data.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/app.js"></script>
+<script src="js/teachers.js"></script>
+<script src="js/students.js"></script>
+<script src="js/activities.js"></script>
+<script src="js/pdf.js"></script>
+<script src="js/cover.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/backup.js"></script>
+<script>HR.start();</script>
+</body>
+</html>
