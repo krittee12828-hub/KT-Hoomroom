@@ -117,8 +117,11 @@ canvas.sigpad{width:100%;max-width:480px;height:160px;background:#fff;border:2px
 .page .signs.left{justify-content:flex-start}.page .signs.right{justify-content:flex-end}
 .page .sign{width:74mm;text-align:center;line-height:1.45}
 .page .sign .line{height:14mm;display:flex;align-items:flex-end;justify-content:center;white-space:nowrap}
-.page .sign .line img{max-height:14mm;max-width:45mm}
-.page .signs.three{gap:4mm 3mm;flex-wrap:nowrap;font-size:.86em}.page .signs.three .sign{flex:1;min-width:0;width:auto}.page .signs.three .sign .line img{max-width:32mm}
+.slot{display:inline-block;position:relative;width:50mm;height:6mm;border-bottom:1.5px dotted currentColor;margin:0 1mm}
+.slot img{position:absolute;left:50%;bottom:-2mm;transform:translateX(-50%);width:calc(42mm*var(--s,1));height:calc(13mm*var(--s,1));max-width:none;object-fit:contain;object-position:center bottom}
+.page .signs.three{gap:4mm 3mm;flex-wrap:nowrap;font-size:.86em}.page .signs.three .sign{flex:1;min-width:0;width:auto}.page .signs.three .slot{flex:1;width:auto}.page .signs.three .slot img{width:100%}
+.sigpreview{background:#fff;color:#000;border-radius:8px;padding:14mm 8px 4mm;text-align:center;max-width:320px}
+.pick{width:22px;height:22px;min-height:0;vertical-align:middle}.bulk{position:sticky;top:64px;z-index:5}
 .page .rec p{margin:0;line-height:1.5}.page .rec .h{margin:0}.page .rec .logo{height:18mm;margin-bottom:1mm}
 .page .rec .when{margin:2mm 0;white-space:nowrap;font-size:.92em}
 .page .gap{display:inline-block;border-bottom:1.5px dotted #555;text-align:center;line-height:1.3;padding:0 1mm}
@@ -930,6 +933,7 @@ HR.applyTheme = () => document.documentElement.dataset.theme = HR.db.settings.th
 HR.start = () => {
   const broken = HR.load();
   HR.applyTheme();
+  HR.fitOldSignatures().catch(()=>{});
   $('#nav').innerHTML = HR.MENU.map(([h,i,t]) => `<a href="#${h}"><span>${i}</span>${t}</a>`).join('');
   $('#bottomnav').innerHTML = [['dashboard','📊','หน้าหลัก'],['activities','📝','กิจกรรม'],['students','🧑‍🎓','นักเรียน'],['reports','🖨️','รายงาน']].map(([h,i,t])=>`<a href="#${h}"><b>${i}</b>${t}</a>`).join('') + '<a href="#" id="more"><b>☰</b>เมนู</a>';
   const toggle = e => { e && e.preventDefault(); if (matchMedia('(min-width:1101px)').matches) document.body.classList.toggle('side-closed'); else document.body.classList.toggle('menu-open'); };
@@ -973,7 +977,8 @@ HR.advisorList = c => (c ? c.advisors : []).map(a => { const t = HR.teacher(a.te
 HR.teacherForm = function(t, after){
   const d = t ? {...t} : {id:HR.uid('tc'), prefix:'นาย', first:'', last:'', position:'ครู', subject:'', photo:'', signature:''};
   const media = () => `<div class="row">${d.photo?`<img class="avatar" src="${d.photo}" alt="">`:'<span class="avatar">👤</span>'}<button type="button" class="btn small ghost" data-m="photo">อัปโหลดรูปครู</button>${d.photo?'<button type="button" class="btn small danger" data-m="nophoto">ลบรูป</button>':''}</div>
-    <h3>ลายเซ็นดิจิทัล (ไม่บังคับ)</h3>${d.signature?`<img class="sigimg" src="${d.signature}" alt="ลายเซ็น"><br>`:''}
+    <h3>ลายเซ็นดิจิทัล (ไม่บังคับ)</h3>${d.signature?`<div class="sigpreview">ลงชื่อ<span class="slot" style="--s:${+d.sigScale||1}"><img src="${d.signature}" alt="ลายเซ็น"></span></div>
+      <label class="f">ขนาดลายเซ็นในเอกสาร<select name="sigScale">${opts([['0.8','เล็ก'],['1','พอดี (แนะนำ)'],['1.25','ใหญ่']], String(d.sigScale||1))}</select></label>`:'<p class="sub">ถ่ายหรือสแกนลายเซ็นบนกระดาษขาว ระบบจะลบพื้นหลังและตัดขอบให้</p>'}
     <div class="row"><button type="button" class="btn small ghost" data-m="draw">เซ็นบนหน้าจอ</button><button type="button" class="btn small ghost" data-m="upsig">อัปโหลดภาพลายเซ็น</button>${d.signature?'<button type="button" class="btn small danger" data-m="nosig">ลบลายเซ็น</button>':''}</div><div data-pad></div>`;
   HR.formModal(t?'แก้ไขข้อมูลครู':'เพิ่มครูใหม่',
     `<label class="f">คำนำหน้าชื่อ<input name="prefix" list="pfx" value="${esc(d.prefix)}"><datalist id="pfx"><option>นาย</option><option>นาง</option><option>นางสาว</option><option>ว่าที่ร้อยตรี</option><option>ดร.</option></datalist></label>` +
@@ -984,14 +989,57 @@ HR.teacherForm = function(t, after){
       const i = HR.db.teacherDirectory.findIndex(x=>x.id===d.id);
       if (i<0) HR.db.teacherDirectory.push(d); else HR.db.teacherDirectory[i] = d;
       HR.save('teacherDirectory'); after && after(d); HR.render(); },
-    w => { const box = $('[data-media]', w); box.onclick = async e => {
+    w => { const box = $('[data-media]', w);
+      const useSig = async url => { const x = await HR.cleanSignature(url); if (!x) return HR.toast('ไม่พบเส้นลายเซ็นในภาพ ลองถ่ายบนกระดาษขาวให้ชัดขึ้น','bad',5000); d.signature = x; d.sigFit = 1; };
+      box.onchange = e => { if (e.target.name==='sigScale'){ d.sigScale = +e.target.value; $('.slot',box).style.setProperty('--s', d.sigScale); } };
+      box.onclick = async e => {
       const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return;
       if (m==='photo'){ const x = await HR.pickImage(400, true); if (x) d.photo = x; }
       if (m==='nophoto') d.photo='';
-      if (m==='upsig'){ const x = await HR.pickImage(600); if (x) d.signature = x; }
+      if (m==='upsig'){ const x = await HR.pickImage(1200); if (x) await useSig(x); }
       if (m==='nosig') d.signature='';
-      if (m==='draw') return HR.signPad($('[data-pad]', box), url => { d.signature = url; box.innerHTML = media(); });
+      if (m==='draw') return HR.signPad($('[data-pad]', box), async url => { await useSig(url); box.innerHTML = media(); });
       box.innerHTML = media(); }; });
+};
+
+/* ลบพื้นกระดาษ ตัดขอบว่าง และย่อให้พอดีช่องลงนาม คืน '' ถ้าหาเส้นลายเซ็นไม่พบ */
+HR.cleanSignature = src => new Promise(res => {
+  const img = new Image();
+  img.onerror = () => res('');
+  img.onload = () => {
+    const k = Math.min(1, 1200/Math.max(img.width, img.height)), w = Math.max(1, Math.round(img.width*k)), h = Math.max(1, Math.round(img.height*k));
+    const make = (W,H) => { const c = document.createElement('canvas'); c.width=W; c.height=H; return [c, c.getContext('2d', {willReadFrequently:true})]; };
+    const [c,g] = make(w,h); g.fillStyle='#fff'; g.fillRect(0,0,w,h); g.drawImage(img,0,0,w,h);
+    /* ความสว่างพื้นกระดาษแต่ละบริเวณ (รองรับภาพถ่ายที่แสงไม่เสมอ) */
+    const [s,sg] = make(Math.max(1,Math.round(w/40)), Math.max(1,Math.round(h/40))); sg.drawImage(c,0,0,s.width,s.height);
+    const [b,bg] = make(w,h); bg.drawImage(s,0,0,w,h);
+    const d = g.getImageData(0,0,w,h), p = d.data, q = bg.getImageData(0,0,w,h).data;
+    const lum = (a,i) => .3*a[i] + .59*a[i+1] + .11*a[i+2], cols = new Uint32Array(w), rows = new Uint32Array(h);
+    for (let y=0, i=0; y<h; y++) for (let x=0; x<w; x++, i+=4){
+      const al = Math.max(0, Math.min(1, (lum(q,i) - lum(p,i) - 22) / 45));
+      p[i+3] = Math.round(al*255);
+      if (al > .5){ cols[x]++; rows[y]++; }
+    }
+    const span = a => { let i=0, j=a.length-1; while (i<=j && a[i]<2) i++; while (j>=i && a[j]<2) j--; return [i,j]; };
+    const [x0,x1] = span(cols), [y0,y1] = span(rows);
+    if (x1-x0 < 10 || y1-y0 < 5) return res('');
+    g.putImageData(d,0,0);
+    const sx = Math.max(0,x0-4), sy = Math.max(0,y0-4), sw = Math.min(w,x1+5)-sx, sh = Math.min(h,y1+5)-sy;
+    const f = Math.min(1, 600/sw, 220/sh), [o,og] = make(Math.round(sw*f), Math.round(sh*f));
+    og.drawImage(c, sx,sy,sw,sh, 0,0,o.width,o.height);
+    res(o.toDataURL('image/png'));
+  };
+  img.src = src;
+});
+/* ลายเซ็นที่เคยอัปโหลดไว้ก่อนหน้านี้ */
+HR.fitOldSignatures = async () => {
+  let n = 0;
+  for (const t of HR.db.teacherDirectory){
+    if (!t.signature || t.sigFit) continue;
+    const x = await HR.cleanSignature(t.signature); if (x) t.signature = x;
+    t.sigFit = 1; n++;
+  }
+  if (n) HR.save('teacherDirectory');
 };
 
 HR.signPad = function(host, done){
@@ -1167,6 +1215,7 @@ HR.validateActivity = a => a.off ? [['date','วันที่'],['note','ห�
 HR.actsOf = (classId, term) => HR.db.activityRecords.filter(a=>a.classId===classId && (!term || a.term==term)).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999') || (HR.indicator(a.indicatorId)?.num||99)-(HR.indicator(b.indicatorId)?.num||99));
 
 HR.actFilter = {month:'', q:''};
+HR.actSel = new Set();
 HR.views.activities = (el, id) => {
   if (id) return HR.editActivity(el, id);
   HR.editing = false;
@@ -1177,20 +1226,41 @@ HR.views.activities = (el, id) => {
   const shown = list.filter(a => (!f.month || HR.ym(a.date)===f.month) && (!f.q || (a.title+HR.indLabel(a.indicatorId)).includes(f.q)));
   const groups = [...new Set(shown.map(a=>HR.ym(a.date)))];
   el.innerHTML = `<h1>บันทึกกิจกรรมโฮมรูม</h1><p class="sub">${esc(HR.classLabel(c))}</p>
+  <div class="card row bulk"><label class="check"><input type="checkbox" class="pick" id="all"> เลือกทั้งหมด</label><span class="grow" id="nsel"></span><button class="btn" data-act="bulkDone">✓ บันทึกที่เลือก</button><button class="btn ghost" data-act="bulkDraft">กลับเป็นร่าง</button></div>
   <div class="card row">
     <select id="term" style="max-width:170px">${opts([[1,'ภาคเรียนที่ 1'],[2,'ภาคเรียนที่ 2']],s.term)}</select>
     <select id="month" style="max-width:200px">${opts([['','ทุกเดือน'],...months.map(m=>[m,HR.ymName(m)])],f.month)}</select>
     <input id="q" placeholder="ค้นหากิจกรรม" value="${esc(f.q)}" style="max-width:220px">
     <button class="btn pink" data-act="gen">⚡ สร้างร่าง ${HR.indicators().length} ครั้ง</button><button class="btn" data-act="new">+ เพิ่มกิจกรรม</button><button class="btn ghost" data-act="topic">เลือกจากคลังหัวข้อ</button></div>
-  ${groups.map(g=>`<div class="card"><h2>${HR.ymName(g)} <span class="badge">${shown.filter(a=>HR.ym(a.date)===g).length} กิจกรรม</span></h2><table class="t stack"><thead><tr><th>สัปดาห์</th><th>วันที่</th><th>ตัวบ่งชี้</th><th>เนื้อหาโดยย่อ</th><th>สถานะ</th><th></th></tr></thead><tbody>
-    ${shown.filter(a=>HR.ym(a.date)===g).map(a=>`<tr><td>สัปดาห์ ${esc(a.week||HR.weekOf(a.date,HR.period(c.year,a.term))||'-')}</td><td>${HR.thDate(a.date,true)||'-'}${HR.holidayOn(a.date)?`<br><span class="badge warn" title="${esc(HR.holidayOn(a.date))}">ตรงวันหยุด</span>`:''}</td><td>${esc(HR.indLabel(a.indicatorId))}</td><td>${esc(a.off?a.note:(a.content||'-').slice(0,45))}${!a.off&&(a.content||'').length>45?'…':''}</td><td><span class="badge ${a.status==='done'?'ok':'warn'}">${a.off?'วันหยุด':a.status==='done'?'บันทึกแล้ว':'ร่าง'}</span></td>
+  ${groups.map(g=>`<div class="card"><h2>${HR.ymName(g)} <span class="badge">${shown.filter(a=>HR.ym(a.date)===g).length} กิจกรรม</span></h2><table class="t stack"><thead><tr><th><input type="checkbox" class="pick" data-grp aria-label="เลือกทั้งเดือน"></th><th>สัปดาห์</th><th>วันที่</th><th>ตัวบ่งชี้</th><th>เนื้อหาโดยย่อ</th><th>สถานะ</th><th></th></tr></thead><tbody>
+    ${shown.filter(a=>HR.ym(a.date)===g).map(a=>`<tr><td><input type="checkbox" class="pick" data-sel="${a.id}" aria-label="เลือกรายการนี้" ${HR.actSel.has(a.id)?'checked':''}></td><td>สัปดาห์ ${esc(a.week||HR.weekOf(a.date,HR.period(c.year,a.term))||'-')}</td><td>${HR.thDate(a.date,true)||'-'}${HR.holidayOn(a.date)?`<br><span class="badge warn" title="${esc(HR.holidayOn(a.date))}">ตรงวันหยุด</span>`:''}</td><td>${esc(HR.indLabel(a.indicatorId))}</td><td>${esc(a.off?a.note:(a.content||'-').slice(0,45))}${!a.off&&(a.content||'').length>45?'…':''}</td><td><span class="badge ${a.status==='done'?'ok':'warn'}">${a.off?'วันหยุด':a.status==='done'?'บันทึกแล้ว':'ร่าง'}</span></td>
     <td><button class="btn small" data-act="open" data-id="${a.id}">บันทึก/แก้ไข</button> <button class="btn small ghost" data-act="copy" data-id="${a.id}">คัดลอก</button> <button class="btn small ghost" data-act="shift" data-id="${a.id}">เลื่อนวัน</button> <button class="btn small danger" data-act="del" data-id="${a.id}">ลบ</button></td></tr>`).join('')}</tbody></table></div>`).join('') || '<div class="card empty">ยังไม่มีกิจกรรม — กด “เพิ่มกิจกรรม” หรือกด “สร้างร่าง” เพื่อจัดทั้งภาคเรียน</div>'}`;
+  /* เลือกได้เฉพาะรายการที่มองเห็นอยู่ */
+  HR.actSel = new Set(shown.map(a=>a.id).filter(x=>HR.actSel.has(x)));
+  const boxes = $$('[data-sel]',el);
+  const sync = () => { boxes.forEach(b=>b.checked=HR.actSel.has(b.dataset.sel));
+    $$('[data-grp]',el).forEach(g=>g.checked=$$('[data-sel]',g.closest('table')).every(b=>b.checked));
+    $('#all').checked = !!boxes.length && HR.actSel.size===boxes.length; $('#nsel').textContent = `เลือกแล้ว ${HR.actSel.size} รายการ`; };
+  const pick = (list,on) => { list.forEach(b=>HR.actSel[on?'add':'delete'](b.dataset.sel)); sync(); };
+  boxes.forEach(b=>b.onchange=()=>pick([b],b.checked));
+  $$('[data-grp]',el).forEach(g=>g.onchange=()=>pick($$('[data-sel]',g.closest('table')),g.checked));
+  $('#all').onchange = e => pick(boxes, e.target.checked);
+  sync();
+  const chosen = () => { const l = shown.filter(a=>HR.actSel.has(a.id)); if (!l.length) HR.toast('ยังไม่ได้เลือกรายการ','bad'); return l; };
+  const setStatus = (l,status,msg) => { l.forEach(a=>Object.assign(a,{status, updatedAt:new Date().toISOString()})); HR.save('activityRecords'); HR.actSel.clear(); HR.render(); HR.toast(msg,'',6000); };
   $('#term').onchange = e => { s.term=+e.target.value; HR.save('settings'); HR.render(); };
   $('#month').onchange = e => { f.month=e.target.value; HR.render(); };
   $('#q').onchange = e => { f.q=e.target.value.trim(); HR.render(); };
   const add = extra => { const a = HR.newActivity(c, s.term, extra); HR.db.activityRecords.push(a); HR.save('activityRecords'); HR.go('activities/'+a.id); };
   const find = id => HR.db.activityRecords.find(a=>a.id===id);
   HR.actions(el, {
+    bulkDone: async ()=>{ const l = chosen(); if (!l.length) return;
+      const ok = l.filter(a=>!HR.validateActivity(a).length), skip = l.length-ok.length;
+      if (!ok.length) return HR.toast('รายการที่เลือกยังกรอกวันที่ ตัวบ่งชี้ หรือเนื้อหาไม่ครบ','bad',5000);
+      const held = ok.filter(a=>!a.off), today = HR.isoDate(new Date()), count = f => held.filter(f).length;
+      const warn = [[count(a=>a.date>today),'ยังไม่ถึงวันจัดกิจกรรม'], [count(a=>a.exampleText && a.content===a.exampleText),'ยังใช้เนื้อหาตัวอย่างที่ไม่ได้แก้'], [count(a=>!a.result),'ยังไม่ได้กรอกผลที่เกิด'], [count(a=>!a.absent.length),'จะพิมพ์ว่าไม่มีนักเรียนขาด']].filter(x=>x[0]).map(x=>`${x[1]} ${x[0]} รายการ`);
+      if (await HR.confirm(`บันทึก ${ok.length} รายการ?${warn.length?'\n\nโปรดตรวจ\n• '+warn.join('\n• '):''}`,'บันทึก',false)) setStatus(ok,'done',`บันทึกแล้ว ${ok.length} รายการ${skip?` · ข้าม ${skip} รายการที่ข้อมูลไม่ครบ`:''}`); },
+    bulkDraft: ()=>{ const l = chosen(); if (l.length) setStatus(l,'draft',`เปลี่ยนเป็นร่าง ${l.length} รายการ`); },
     gen: ()=>HR.generateForm(),
     new: ()=>add({date:HR.isoDate(new Date())}),
     topic: ()=>HR.chooseTopic(t=>add({date:HR.isoDate(new Date()), ...HR.fromTopic(t)})),
@@ -1826,12 +1896,13 @@ const P = {
     : [{html:`<div><p class="h2">${esc(label)}</p>${'<div class="dot"></div>'.repeat(lines)}</div>`}]
 };
 const logoImg = (R) => R.o.logo ? `<img class="logo" src="${esc(HR.logoSrc())}" alt="">` : '';
+const sigSlot = x => `<span class="slot" style="--s:${+x.scale||1}">${x.img?`<img src="${x.img}" alt="">`:''}</span>`;
 const signBlock = (R, teacherIds, extra=true) => {
-  let list = teacherIds.map(HR.teacher).filter(Boolean).slice(0,R.o.teacherCount).map(t=>({name:HR.teacherName(t), title:'ครูที่ปรึกษา', img:R.o.signMode==='digital'?t.signature:''}));
+  let list = teacherIds.map(HR.teacher).filter(Boolean).slice(0,R.o.teacherCount).map(t=>({name:HR.teacherName(t), title:'ครูที่ปรึกษา', img:R.o.signMode==='digital'?t.signature:'', scale:t.sigScale}));
   if (!HR.advisorList(R.c).length && !list.length) list = [{name:'',title:'ครูที่ปรึกษา'}];
   if (extra && R.o.extraSigners) list.push(...HR.db.schoolProfile.signers.map(g=>({name:g.name, title:g.title})));
   if (!list.length) return null;
-  return {html:`<div class="signs ${['left','right','center'].includes(R.t.signPos)?R.t.signPos:'center'}${list.length===3?' three':''}">${list.map(x=>`<div class="sign"><div class="line">ลงชื่อ${x.img?`<img src="${x.img}" alt="">`:'.'.repeat(list.length===3?24:42)}</div>(${x.name?esc(x.name):'.'.repeat(list.length===3?28:42)})<br>${esc(x.title)}</div>`).join('')}</div>`};
+  return {html:`<div class="signs ${['left','right','center'].includes(R.t.signPos)?R.t.signPos:'center'}${list.length===3?' three':''}">${list.map(x=>`<div class="sign"><div class="line">ลงชื่อ${sigSlot(x)}</div>(${x.name?esc(x.name):'.'.repeat(list.length===3?28:42)})<br>${esc(x.title)}</div>`).join('')}</div>`};
 };
 const signers = R => HR.advisorList(R.c).filter(a=>a.sign).map(a=>a.id);
 
@@ -1844,7 +1915,7 @@ HR.recordBlocks = (R, a) => {
   const rules = (text, lines) => `<div class="rules" style="min-height:${lines*1.5}em">${esc(tidy(text))}</div>`;
   const absent = a.off ? '-' : a.absent.length ? a.absent.map((x,i)=>`${i+1}. ${x.name}${x.reason?' ('+x.reason+')':''}`).join('   ') : (a.status==='done'?'ไม่มี':'');
   const ids = a.signerIds.length ? a.signerIds : signers(R);
-  let list = ids.map(HR.teacher).filter(Boolean).slice(0,R.o.teacherCount).map(t=>({name:HR.teacherName(t), img:R.o.signMode==='digital'?t.signature:''}));
+  let list = ids.map(HR.teacher).filter(Boolean).slice(0,R.o.teacherCount).map(t=>({name:HR.teacherName(t), img:R.o.signMode==='digital'?t.signature:'', scale:t.sigScale}));
   if (!list.length) list = [{name:''},{name:''}];
   return [{fit:`<div class="rec">${R.o.logo?logoImg(R):''}
     <p class="h">บันทึกการโฮมรูม</p><p class="c">${esc(R.school)}</p>
@@ -1856,7 +1927,7 @@ HR.recordBlocks = (R, a) => {
     <p class="h2">ผลที่เกิด</p>${rules(a.result,2)}
     <p class="h2">ปัญหา และวิธีการแก้ไขปัญหา</p>${rules(HR.problemText(a),2)}
     <p class="h2">ข้อเสนอแนะ</p>${rules(a.suggestion,2)}
-    <div class="recsigns n${list.length}">${list.map(x=>`<div><p>ลงชื่อ<span class="gap">${x.img?`<img src="${x.img}" alt="">`:''}</span>คุณครูที่ปรึกษา</p><p>(<span class="gap">${esc(x.name)}</span>)</p></div>`).join('')}</div></div>`}];
+    <div class="recsigns n${list.length}">${list.map(x=>`<div><p>ลงชื่อ<span class="gap">${sigSlot(x)}</span>คุณครูที่ปรึกษา</p><p>(<span class="gap">${esc(x.name)}</span>)</p></div>`).join('')}</div></div>`}];
 };
 const scheduleBlocks = (R, term) => {
   const per = HR.period(R.c.year, term), inds = HR.indicators();
