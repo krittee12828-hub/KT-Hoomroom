@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" content="#14284b">
 <title>ระบบโฮมรูมและสร้างรายงาน 2569</title>
 <style>
@@ -121,7 +121,9 @@ canvas.sigpad{width:100%;max-width:480px;height:160px;background:#fff;border:2px
 .slot img{position:absolute;left:50%;bottom:-2mm;transform:translateX(-50%);width:calc(42mm*var(--s,1));height:calc(13mm*var(--s,1));max-width:none;object-fit:contain;object-position:center bottom}
 .page .signs.three{gap:4mm 3mm;flex-wrap:nowrap;font-size:.86em}.page .signs.three .sign{flex:1;min-width:0;width:auto}.page .signs.three .slot{flex:1;width:auto}.page .signs.three .slot img{width:100%}
 .sigpreview{background:#fff;color:#000;border-radius:8px;padding:14mm 8px 4mm;text-align:center;max-width:320px}
-.pick{width:22px;height:22px;min-height:0;vertical-align:middle}.bulk{position:sticky;top:64px;z-index:5}
+.room{display:inline-block;min-width:44px;text-align:center;padding:3px 8px;margin:2px;border-radius:8px;font-weight:700}.room.yes{background:#d9f3e4;color:#17663f}.room.no{background:#fde2e8;color:#a8264a}
+.bar{display:inline-block;width:90px;height:10px;background:#e6e9f2;border-radius:6px;vertical-align:middle;margin-left:6px;overflow:hidden}.bar i{display:block;height:100%}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:10px 0}table.grid th{width:60px}.pick{width:22px;height:22px;min-height:0;vertical-align:middle}.bulk{position:sticky;top:64px;z-index:5}
 .page .rec p{margin:0;line-height:1.5}.page .rec .h{margin:0}.page .rec .logo{height:18mm;margin-bottom:1mm}
 .page .rec .when{margin:2mm 0;white-space:nowrap;font-size:.92em}
 .page .gap{display:inline-block;border-bottom:1.5px dotted #555;text-align:center;line-height:1.3;padding:0 1mm}
@@ -913,7 +915,7 @@ HR.views.school = el => {
 
 /* ---------- เมนูและเส้นทาง ---------- */
 HR.MENU = [['dashboard','📊','แดชบอร์ด'],['classes','🏫','ห้องเรียน'],['teachers','👩‍🏫','ครูที่ปรึกษา'],['students','🧑‍🎓','นักเรียน'],['periods','🗓️','ภาคเรียนและปฏิทิน'],
-  ['activities','📝','บันทึกกิจกรรม'],['library','📚','ตัวบ่งชี้และคลังหัวข้อ'],['cover','🎨','ออกแบบหน้าปก'],['reports','🖨️','สร้างรายงาน PDF'],['templates','🧩','เทมเพลตเอกสาร'],
+  ['activities','📝','บันทึกกิจกรรม'],['library','📚','ตัวบ่งชี้และคลังหัวข้อ'],['cover','🎨','ออกแบบหน้าปก'],['reports','🖨️','สร้างรายงาน PDF'],['submit','📤','ส่งรายงานรายเดือน'],['admin','🏛️','ฝ่ายบริหาร'],['templates','🧩','เทมเพลตเอกสาร'],
   ['archive','🗂️','คลังเอกสาร'],['school','⚙️','ข้อมูลโรงเรียน'],['backup','🔐','สำรองข้อมูล'],['help','❓','คู่มือใช้งาน']];
 HR.route = () => (location.hash.slice(1).split('/')[0]) || 'dashboard';
 HR.go = h => { if (location.hash === '#'+h) HR.render(); else location.hash = h; };
@@ -933,6 +935,7 @@ HR.applyTheme = () => document.documentElement.dataset.theme = HR.db.settings.th
 HR.start = () => {
   const broken = HR.load();
   HR.applyTheme();
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch(e){}
   HR.fitOldSignatures().catch(()=>{});
   $('#nav').innerHTML = HR.MENU.map(([h,i,t]) => `<a href="#${h}"><span>${i}</span>${t}</a>`).join('');
   $('#bottomnav').innerHTML = [['dashboard','📊','หน้าหลัก'],['activities','📝','กิจกรรม'],['students','🧑‍🎓','นักเรียน'],['reports','🖨️','รายงาน']].map(([h,i,t])=>`<a href="#${h}"><b>${i}</b>${t}</a>`).join('') + '<a href="#" id="more"><b>☰</b>เมนู</a>';
@@ -1545,6 +1548,169 @@ HR.views.periods = el => {
     evdel: id => { p.events = p.events.filter(e=>e.id!==id); HR.save('academicPeriods'); HR.render(); }
   });
 };
+</script>
+<script>
+HR.HUB_SCRIPT = "/* HOMEROOM 2569 — ศูนย์รับรายงานสรุปของโรงเรียน (Google Apps Script)\n   รับเฉพาะ \"ตัวเลขสรุป\" ของแต่ละห้อง ไม่รับชื่อนักเรียน\n   วิธีติดตั้งดูในหน้า \"ฝ่ายบริหาร\" ของระบบ */\nvar SHEET = 'รายงานรายเดือน';\nvar HEAD = ['key','year','term','month','level','room','teachers','students','male','female','planned','held','off','draft','absentTimes','absentPeople','termHeld','termTotal','termAbsentTimes','inds','sentAt'];\nvar NUMS = {year:1,term:1,level:1,room:1,students:1,male:1,female:1,planned:1,held:1,off:1,draft:1,absentTimes:1,absentPeople:1,termHeld:1,termTotal:1,termAbsentTimes:1};\n\nfunction rand_() { return Utilities.getUuid().replace(/-/g, '').slice(0, 12); }\nfunction props_() { return PropertiesService.getScriptProperties(); }\nfunction out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }\nfunction sheet_() {\n  var ss = SpreadsheetApp.getActive(), sh = ss.getSheetByName(SHEET);\n  if (!sh) {\n    sh = ss.insertSheet(SHEET);\n    sh.getRange(1, 1, 1, HEAD.length).setValues([HEAD]).setFontWeight('bold');\n    sh.getRange(2, 1, sh.getMaxRows() - 1, HEAD.length).setNumberFormat('@'); /* เก็บเป็นข้อความ กัน Sheets แปลงเดือนเป็นวันที่ */\n    sh.setFrozenRows(1);\n  }\n  return sh;\n}\n/* รันครั้งเดียว: สร้างรหัสส่งรายงาน (ให้ครูทุกคน) และรหัสผู้ดูแล (เฉพาะฝ่ายบริหาร) */\nfunction setup() {\n  var p = props_();\n  if (!p.getProperty('SUBMIT_CODE')) p.setProperty('SUBMIT_CODE', rand_());\n  if (!p.getProperty('ADMIN_CODE')) p.setProperty('ADMIN_CODE', rand_());\n  sheet_();\n  Logger.log('รหัสส่งรายงาน (แจกครู): ' + p.getProperty('SUBMIT_CODE'));\n  Logger.log('รหัสผู้ดูแล (เก็บไว้เอง): ' + p.getProperty('ADMIN_CODE'));\n}\nfunction clean_(k, v) {\n  if (NUMS[k]) { v = Number(v); return isFinite(v) ? Math.max(0, Math.min(100000, Math.round(v))) : 0; }\n  v = String(v == null ? '' : v).slice(0, 400);\n  return /^[=+\\-@]/.test(v) ? \"'\" + v : v; /* กัน formula injection */\n}\nfunction doPost(e) {\n  var lock = LockService.getScriptLock();\n  try {\n    lock.waitLock(20000);\n    var body = JSON.parse(e.postData.contents), d = body.data || {};\n    if (!body.code || body.code !== props_().getProperty('SUBMIT_CODE')) return out_({ok: false, error: 'รหัสไม่ถูกต้อง'});\n    if (!/^\\d{4}-\\d{2}$/.test(String(d.month))) return out_({ok: false, error: 'เดือนไม่ถูกต้อง'});\n    var row = HEAD.map(function (k) { return clean_(k, k === 'key' ? [d.year, d.term, d.month, d.level, d.room].join('|') : k === 'inds' && d.inds ? [].concat(d.inds).join(',') : k === 'teachers' && d.teachers ? [].concat(d.teachers).join(', ') : d[k]); });\n    var sh = sheet_(), keys = sh.getRange(1, 1, sh.getLastRow(), 1).getValues(), at = 0;\n    for (var i = 1; i < keys.length; i++) if (String(keys[i][0]) === row[0]) { at = i + 1; break; }\n    if (!at) { at = sh.getLastRow() + 1; }\n    sh.getRange(at, 1, 1, HEAD.length).setNumberFormat('@').setValues([row]);\n    return out_({ok: true, updated: at <= sh.getLastRow()});\n  } catch (err) { return out_({ok: false, error: String(err)}); }\n  finally { try { lock.releaseLock(); } catch (_) {} }\n}\nfunction doGet(e) {\n  var q = e.parameter || {}, p = props_();\n  if (q.action === 'ping') return out_({ok: q.code === p.getProperty('SUBMIT_CODE')});\n  if (q.action === 'list') {\n    if (!q.admin || q.admin !== p.getProperty('ADMIN_CODE')) return out_({ok: false, error: 'รหัสผู้ดูแลไม่ถูกต้อง'});\n    var v = sheet_().getDataRange().getValues(), rows = [];\n    for (var i = 1; i < v.length; i++) {\n      if (String(v[i][1]) !== String(q.year) || (q.term && String(v[i][2]) !== String(q.term))) continue;\n      var o = {}; HEAD.forEach(function (k, j) { o[k] = v[i][j]; }); rows.push(o);\n    }\n    return out_({ok: true, rows: rows});\n  }\n  return out_({ok: true, name: 'HOMEROOM hub'});\n}\n";
+</script>
+<script>
+/* ส่งรายงานสรุปรายเดือน + มุมมองฝ่ายบริหาร
+   ส่งเฉพาะตัวเลขสรุป (ไม่มีชื่อนักเรียน) ไปยัง Google Sheet ของโรงเรียนผ่าน Apps Script */
+(function(){
+const HUB = () => { const s = HR.db.schoolProfile; if (!s.hub) s.hub = {url:'', code:'', adminCode:'', rooms:{}}; if (!s.hub.rooms) s.hub.rooms = {}; return s.hub; };
+const okUrl = u => /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(u||'');
+const connected = () => okUrl(HUB().url) && !!HUB().code;
+const MALE = /^(เด็กชาย|นาย|ด\.ช\.)$/, FEMALE = /^(เด็กหญิง|นางสาว|ด\.ญ\.|น\.ส\.)$/;
+const num = v => Number(v) || 0, pct = (a,b) => b ? Math.round(a*1000/b)/10 : 0;
+const th = v => HR.thaiNum(v);
+
+/* รหัสเชื่อมต่อ: ผู้ดูแลสร้างให้ครูวางครั้งเดียว */
+HR.hubPack = () => 'HRHUB1.' + btoa(unescape(encodeURIComponent(JSON.stringify({u:HUB().url, c:HUB().code}))));
+HR.hubUnpack = s => { try { const m = String(s).trim().match(/^HRHUB1\.([A-Za-z0-9+\/=]+)$/); if (!m) return null; const o = JSON.parse(decodeURIComponent(escape(atob(m[1])))); return okUrl(o.u) && /^\w{6,40}$/.test(o.c) ? o : null; } catch(e){ return null; } };
+
+const call = async (url, opt) => { const ac = new AbortController(), t = setTimeout(()=>ac.abort(), 25000);
+  try { const r = await fetch(url, {...opt, signal:ac.signal, redirect:'follow'}); return await r.json(); }
+  catch(e){ throw new Error(e.name==='AbortError' ? 'หมดเวลา ลองใหม่อีกครั้ง' : 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตและลิงก์ศูนย์รับรายงาน'); }
+  finally { clearTimeout(t); } };
+HR.hubPost = async payload => { const j = await call(HUB().url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({code:HUB().code, data:payload})}); if (!j.ok) throw new Error(j.error||'ส่งไม่สำเร็จ'); return j; };
+HR.hubList = async (year, term) => { const h = HUB(), j = await call(`${h.url}?action=list&admin=${encodeURIComponent(h.adminCode)}&year=${year}&term=${term}`); if (!j.ok) throw new Error(j.error||'อ่านข้อมูลไม่สำเร็จ'); return j.rows.map(r=>({...r, year:num(r.year), term:num(r.term), level:num(r.level), room:num(r.room), students:num(r.students), male:num(r.male), female:num(r.female), planned:num(r.planned), held:num(r.held), off:num(r.off), draft:num(r.draft), absentTimes:num(r.absentTimes), absentPeople:num(r.absentPeople), termHeld:num(r.termHeld), termTotal:num(r.termTotal), termAbsentTimes:num(r.termAbsentTimes), inds:String(r.inds||'').split(',').filter(Boolean)})); };
+
+/* ตัวเลขสรุปของห้องในเดือนหนึ่ง คำนวณในเครื่องครู */
+HR.summary = (c, term, month) => {
+  const acts = HR.actsOf(c.id, term), inM = acts.filter(a=>HR.ym(a.date)===month);
+  const held = a => a.status==='done' && !a.off, hm = inM.filter(held), ht = acts.filter(held), studs = HR.studentsOf(c.id);
+  const who = new Set(); hm.forEach(a=>a.absent.forEach(x=>who.add(x.studentId||x.name)));
+  return {v:1, year:c.year, term:+term, month, level:+c.level, room:+c.room,
+    teachers: HR.advisorList(c).map(t=>t.name), students: studs.length, male: studs.filter(s=>MALE.test(s.prefix)).length, female: studs.filter(s=>FEMALE.test(s.prefix)).length,
+    planned: inM.length, held: hm.length, off: inM.filter(a=>a.off).length, draft: inM.filter(a=>a.status!=='done' && !a.off).length,
+    absentTimes: hm.reduce((n,a)=>n+a.absent.length,0), absentPeople: who.size,
+    termHeld: ht.length, termTotal: HR.indicators().length, termAbsentTimes: ht.reduce((n,a)=>n+a.absent.length,0), inds: [...new Set(ht.map(a=>a.indicatorId))]};
+};
+const termMonths = (year, term) => { const ce = year-543, m = term==1 ? [5,6,7,8,9,10] : [11,12,1,2,3].map(x=>x); return m.map(x=>`${term==2 && x<=3 ? ce+1 : ce}-${String(x).padStart(2,'0')}`); };
+const sentKey = s => [s.year,s.term,s.month,s.level,s.room].join('|');
+
+/* ---------- ครู: ส่งรายงานประจำเดือน ---------- */
+HR.views.submit = el => {
+  if (HR.needClass(el)) return;
+  const c = HR.current(), st = HR.db.settings, h = HUB(); st.sent = st.sent || {};
+  const f = HR.submitSel = HR.submitSel || {}; f.term = f.term || st.term;
+  const months = [...new Set([...termMonths(c.year, f.term), ...HR.actsOf(c.id,f.term).map(a=>HR.ym(a.date)).filter(Boolean)])].sort();
+  if (!months.includes(f.month)){ const now = HR.isoDate(new Date()).slice(0,7); f.month = months.includes(now) ? now : months[0]; }
+  const S = HR.summary(c, f.term, f.month), key = sentKey(S), sent = st.sent[key];
+  const warn = [S.draft && `ยังมีร่างที่ยังไม่บันทึก ${S.draft} ครั้ง (จะไม่นับเป็นครั้งที่จัด)`, !S.planned && 'เดือนนี้ยังไม่มีรายการกิจกรรม', !S.students && 'ยังไม่ได้เพิ่มรายชื่อนักเรียน (จำนวนนักเรียนจะเป็น 0)', !S.teachers.length && 'ยังไม่ได้กำหนดครูที่ปรึกษา'].filter(Boolean);
+  const row = (k,v) => `<tr><td>${k}</td><td><b>${v}</b></td></tr>`;
+  el.innerHTML = `<h1>ส่งรายงานประจำเดือน</h1><p class="sub">${esc(HR.classLabel(c))} · ส่งเฉพาะตัวเลขสรุป ไม่ส่งชื่อนักเรียน</p>
+  <div class="card row"><select id="t" style="max-width:170px">${opts([[1,'ภาคเรียนที่ 1'],[2,'ภาคเรียนที่ 2']],f.term)}</select>
+    <select id="m" style="max-width:220px">${opts(months.map(m=>[m,HR.ymName(m)]),f.month)}</select>
+    ${sent?`<span class="badge ok">ส่งแล้ว ${HR.thDate(sent.slice(0,10),true)} ${sent.slice(11,16)} น.</span>`:'<span class="badge warn">ยังไม่ได้ส่ง</span>'}</div>
+  <div class="card"><h2>ข้อมูลที่จะส่ง</h2><div class="table-wrap"><table class="t"><tbody>
+    ${row('ครูที่ปรึกษา', esc(S.teachers.join(', ')||'-'))}${row('นักเรียนทั้งหมด', `${S.students} คน (ชาย ${S.male} · หญิง ${S.female})`)}
+    ${row('กิจกรรมในเดือนนี้', `${S.planned} ครั้ง`)}${row('จัดแล้ว (บันทึกแล้ว)', `${S.held} ครั้ง`)}${row('วันหยุด / งดกิจกรรม', `${S.off} ครั้ง`)}${row('ยังเป็นร่าง', `${S.draft} ครั้ง`)}
+    ${row('นักเรียนขาด', `${S.absentTimes} คน-ครั้ง (${S.absentPeople} คน)`)}${row('ความก้าวหน้าทั้งภาคเรียน', `${S.inds.length}/${S.termTotal} ตัวบ่งชี้`)}</tbody></table></div>
+    ${warn.length?`<div class="note">${warn.map(esc).join('<br>')}</div>`:''}</div>
+  <div class="card"><h2>ส่งรายงาน</h2>
+    ${connected()?`<button class="btn pink" data-act="send">📤 ${sent?'ส่งอีกครั้ง (ทับของเดิม)':'ส่งรายงานเดือนนี้'}</button>`:
+      `<p class="sub">ยังไม่ได้เชื่อมต่อศูนย์รับรายงาน ขอ “รหัสเชื่อมต่อ” จากฝ่ายบริหาร แล้ววางที่นี่ครั้งเดียว</p><div class="row"><input id="pack" placeholder="HRHUB1...." style="max-width:420px"><button class="btn" data-act="link">เชื่อมต่อ</button></div>`}
+    <p class="sub">ไม่มีอินเทอร์เน็ตหรือยังไม่เชื่อมต่อ: <a href="#" data-act="file">ดาวน์โหลดไฟล์สรุป (.json)</a> ส่งให้ฝ่ายบริหารนำเข้าเองได้</p>
+    ${connected()?'<button class="btn small ghost" data-act="unlink">ยกเลิกการเชื่อมต่อ</button>':''}</div>`;
+  $('#t').onchange = e => { f.term = +e.target.value; HR.render(); };
+  $('#m').onchange = e => { f.month = e.target.value; HR.render(); };
+  HR.actions(el, {
+    link: () => { const o = HR.hubUnpack($('#pack').value); if (!o) return HR.toast('รหัสเชื่อมต่อไม่ถูกต้อง','bad'); h.url=o.u; h.code=o.c; HR.save('schoolProfile'); HR.toast('เชื่อมต่อแล้ว'); HR.render(); },
+    unlink: async () => { if (await HR.confirm('ยกเลิกการเชื่อมต่อศูนย์รับรายงานบนเครื่องนี้?','ยกเลิกการเชื่อมต่อ')){ h.url=''; h.code=''; HR.save('schoolProfile'); HR.render(); } },
+    send: async (id, b) => {
+      if (warn.length && !await HR.confirm('พบข้อควรตรวจ:\n• '+warn.join('\n• ')+'\n\nส่งรายงานต่อหรือไม่?','ส่งต่อ',false)) return;
+      b.disabled = true; b.textContent = 'กำลังส่ง…';
+      try { S.sentAt = new Date().toISOString(); await HR.hubPost(S); st.sent[key] = new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16); HR.save('settings'); HR.toast('ส่งรายงานเรียบร้อย','',4000); }
+      catch(e){ HR.toast(e.message,'bad',7000); }
+      HR.render(); },
+    file: (id,b,e) => { e.preventDefault(); HR.download(`สรุป_ม${c.level}-${c.room}_${f.month}.json`, JSON.stringify({hrSummary:1, ...S}, null, 1)); }
+  });
+};
+
+/* ---------- ฝ่ายบริหาร ---------- */
+HR.imported = HR.imported || [];
+HR.views.admin = el => {
+  const h = HUB(), st = HR.db.settings, f = HR.adminSel = HR.adminSel || {year:st.year, term:st.term, rows:null, msg:''};
+  const rows = [...(f.rows||[]), ...HR.imported.filter(r=>r.year==f.year && r.term==f.term)];
+  const months = termMonths(f.year, f.term);
+  if (!months.includes(f.month)){ const now = HR.isoDate(new Date()).slice(0,7); f.month = months.includes(now) ? now : months[0]; }
+  const uniq = {}; rows.forEach(r => { const k = sentKey(r); if (!uniq[k] || String(r.sentAt)>String(uniq[k].sentAt)) uniq[k] = r; });
+  const all = Object.values(uniq), cur = all.filter(r=>r.month===f.month);
+  const expected = l => num(h.rooms[l]);
+  const body = () => {
+    const sentSet = new Set(cur.map(r=>r.level+'/'+r.room)), tot = [1,2,3,4,5,6].reduce((n,l)=>n+expected(l),0);
+    const grid = [1,2,3,4,5,6].map(l => `<tr><th>ม.${l}</th><td>${expected(l)?Array.from({length:expected(l)},(_,i)=>{ const r = cur.find(x=>x.level==l && x.room==i+1); return `<span class="room ${r?'yes':'no'}" title="${r?'ส่งแล้ว':'ยังไม่ส่ง'}">${i+1}${r?' ✓':''}</span>`; }).join(''):'<span class="sub">ตั้งจำนวนห้องด้านล่าง</span>'}${cur.filter(r=>r.level==l && r.room>expected(l)).map(r=>`<span class="room yes">${r.room} ✓</span>`).join('')}</td></tr>`).join('');
+    const missing = [1,2,3,4,5,6].flatMap(l=>Array.from({length:expected(l)},(_,i)=>[l,i+1])).filter(([l,r])=>!sentSet.has(l+'/'+r));
+    return {sentSet, tot, grid, missing};
+  };
+  const B = body();
+  const sum = (a,k) => a.reduce((n,r)=>n+r[k],0);
+  const stu = sum(cur,'students'), held = sum(cur,'held'), planned = sum(cur,'planned'), absent = sum(cur,'absentTimes');
+  const sessions = cur.reduce((n,r)=>n+r.students*r.held,0);
+  const lv = [1,2,3,4,5,6].map(l => { const r = cur.filter(x=>x.level==l); return {l, sent:r.length, exp:expected(l), stu:sum(r,'students'), held:sum(r,'held'), planned:sum(r,'planned'), draft:sum(r,'draft'), rate:pct(sum(r,'absentTimes'), r.reduce((n,x)=>n+x.students*x.held,0)), prog: r.length ? Math.round(r.reduce((n,x)=>n+x.inds.length,0)/r.length) : 0}; });
+  /* ห้องที่ควรติดตาม: ขาดสูงทั้งภาคเรียน (ใช้ข้อมูลล่าสุดของแต่ละห้อง) */
+  const latest = {}; all.forEach(r => { const k = r.level+'/'+r.room; if (!latest[k] || r.month>latest[k].month) latest[k] = r; });
+  const L = Object.values(latest), watch = L.filter(r=>r.termHeld>0 && r.students).map(r=>({r, rate:pct(r.termAbsentTimes, r.students*r.termHeld)})).sort((a,b)=>b.rate-a.rate).slice(0,5);
+  const total = HR.indicators().length, cover = HR.indicators().map(i => ({i, n:L.filter(r=>r.inds.includes(i.id)).length}));
+  const trend = months.map(m => { const r = all.filter(x=>x.month===m); return {m, n:r.length, held:sum(r,'held'), rate:pct(sum(r,'absentTimes'), r.reduce((n,x)=>n+x.students*x.held,0))}; });
+  const bar = (v, max, col='var(--navy,#1b2a5c)') => `<span class="bar"><i style="width:${max?Math.min(100,v*100/max):0}%;background:${col}"></i></span>`;
+  const insights = [
+    B.tot && B.missing.length ? `ยังไม่ส่งรายงานเดือน${HR.ymName(f.month).split(' ')[0]} ${B.missing.length} ห้อง: ${B.missing.slice(0,12).map(([l,r])=>`ม.${l}/${r}`).join(', ')}${B.missing.length>12?' …':''}` : B.tot && cur.length ? 'ทุกห้องส่งรายงานเดือนนี้ครบแล้ว' : '',
+    watch[0] && watch[0].rate>0 ? `ห้องที่มีอัตราขาดสูงสุดทั้งภาคเรียน คือ ม.${watch[0].r.level}/${watch[0].r.room} (ร้อยละ ${watch[0].rate})` : '',
+    cur.length && lv.filter(x=>x.sent).sort((a,b)=>b.rate-a.rate)[0]?.rate>0 ? `ระดับชั้นที่อัตราขาดสูงสุดในเดือนนี้ คือ ม.${lv.filter(x=>x.sent).sort((a,b)=>b.rate-a.rate)[0].l} (ร้อยละ ${lv.filter(x=>x.sent).sort((a,b)=>b.rate-a.rate)[0].rate})` : '',
+    cur.filter(r=>r.draft>0).length ? `${cur.filter(r=>r.draft>0).length} ห้องยังมีกิจกรรมเป็นร่างค้างอยู่` : '',
+    L.length && cover.sort((a,b)=>a.n-b.n)[0].n < L.length ? `ตัวบ่งชี้ที่ยังมีห้องจัดน้อยที่สุด: ${cover[0].i.num}. ${cover[0].i.name} (${cover[0].n}/${L.length} ห้อง)` : ''].filter(Boolean);
+  const summaryBlocks = () => [
+    {html:`<h2 style="text-align:center;margin:0">สรุปผลการจัดกิจกรรมโฮมรูมสำหรับผู้บริหาร</h2>`},
+    {html:`<p style="text-align:center;margin:0 0 4mm">${esc(HR.db.schoolProfile.name)}<br>เดือน${esc(HR.ymName(f.month))} · ภาคเรียนที่ ${f.term} ปีการศึกษา ${f.year}</p>`},
+    {html:`<p style="margin:0 0 4mm">ส่งรายงานแล้ว ${cur.length}${B.tot?'/'+B.tot:''} ห้อง · นักเรียน ${stu} คน (ชาย ${cur.reduce((n,r)=>n+r.male,0)} หญิง ${cur.reduce((n,r)=>n+r.female,0)}) · จัดกิจกรรม ${held}/${planned} ครั้ง · อัตราขาดเฉลี่ยร้อยละ ${pct(absent,sessions)}</p>`},
+    {html:`<table style="width:100%;border-collapse:collapse;font-size:.92em" border="1" cellpadding="3"><tr style="background:#e8edf8"><th>ระดับ</th><th>ส่งแล้ว</th><th>นักเรียน</th><th>จัดแล้ว/แผน</th><th>ขาด (ร้อยละ)</th><th>ตัวบ่งชี้เฉลี่ย</th></tr>${lv.map(x=>`<tr style="text-align:center"><td>ม.${x.l}</td><td>${x.sent}/${x.exp||'-'}</td><td>${x.stu}</td><td>${x.held}/${x.planned}</td><td>${x.rate}</td><td>${x.prog}/${total}</td></tr>`).join('')}</table>`},
+    {html:`<p style="margin:4mm 0 1mm"><b>ข้อสังเกต</b></p>`},
+    ...(insights.length ? insights : ['-']).map(x=>({html:`<p style="margin:0 0 1mm;padding-left:6mm">• ${esc(x)}</p>`})),
+    ...(watch.length ? [{html:`<p style="margin:4mm 0 1mm"><b>ห้องที่ควรติดตาม (อัตราขาดสะสมทั้งภาคเรียนสูงสุด)</b></p>`}, {html:`<table style="width:100%;border-collapse:collapse;font-size:.92em" border="1" cellpadding="3">${watch.map(w=>`<tr><td>ม.${w.r.level}/${w.r.room}</td><td>${esc(w.r.teachers)}</td><td style="text-align:center">${w.rate}%</td></tr>`).join('')}</table>`}] : [])];
+  el.innerHTML = `<h1>ฝ่ายบริหาร</h1><p class="sub">ติดตามการส่งรายงานและสรุปภาพรวมทั้งโรงเรียน (ข้อมูลเป็นตัวเลขสรุป ไม่มีชื่อนักเรียน)</p>
+  <div class="card row"><input type="number" id="y" value="${f.year}" style="max-width:110px" aria-label="ปีการศึกษา"><select id="t" style="max-width:160px">${opts([[1,'ภาคเรียนที่ 1'],[2,'ภาคเรียนที่ 2']],f.term)}</select>
+    <select id="m" style="max-width:200px">${opts(months.map(m=>[m,HR.ymName(m)]),f.month)}</select>
+    <button class="btn" data-act="load" ${h.adminCode&&okUrl(h.url)?'':'disabled'}>⟳ ดึงข้อมูลล่าสุด</button><button class="btn ghost" data-act="imp">นำเข้าไฟล์สรุป (.json)</button>
+    <span class="sub grow">${esc(f.msg||'')}${HR.imported.length?` · นำเข้าไฟล์ ${HR.imported.length} รายการ`:''}</span></div>
+  <div class="card"><h2>ติดตามการส่งรายงาน · ${esc(HR.ymName(f.month))} <span class="badge ${B.tot&&!B.missing.length?'ok':'warn'}">${cur.length}${B.tot?'/'+B.tot:''} ห้อง</span></h2>
+    <table class="t grid"><tbody>${B.grid}</tbody></table>
+    <div class="row"><button class="btn small ghost" data-act="csv">ดาวน์โหลดตาราง (.csv)</button></div></div>
+  <div class="card"><div class="row"><h2 class="grow">สรุปสำหรับผู้บริหาร</h2><button class="btn" data-act="pdf">🖨️ พิมพ์ / PDF</button></div>
+    <div class="kpis"><div class="card stat"><b>${stu}</b>นักเรียนที่รายงาน</div><div class="card stat"><b>${held}/${planned}</b>กิจกรรมที่จัดแล้ว</div><div class="card stat"><b>${pct(absent,sessions)}%</b>อัตราขาดเฉลี่ย</div><div class="card stat"><b>${cur.reduce((n,r)=>n+r.male,0)}/${cur.reduce((n,r)=>n+r.female,0)}</b>ชาย/หญิง</div></div>
+    ${insights.length?`<div class="note">${insights.map(esc).join('<br>')}</div>`:''}
+    <h3>รายระดับชั้น</h3><div class="table-wrap"><table class="t"><thead><tr><th>ระดับ</th><th>ส่งแล้ว</th><th>นักเรียน</th><th>จัดแล้ว/ตามแผน</th><th>ร่างค้าง</th><th>อัตราขาด</th><th>ตัวบ่งชี้เฉลี่ย (ทั้งภาค)</th></tr></thead><tbody>${lv.map(x=>`<tr><td>ม.${x.l}</td><td>${x.sent}/${x.exp||'-'}</td><td>${x.stu}</td><td>${x.held}/${x.planned}</td><td>${x.draft}</td><td>${x.rate}% ${bar(x.rate,15,'#e0557a')}</td><td>${x.prog}/${total} ${bar(x.prog,total,'#2f9e6b')}</td></tr>`).join('')}</tbody></table></div>
+    <h3>ห้องที่ควรติดตาม (อัตราขาดสะสมทั้งภาคเรียนสูงสุด)</h3>${watch.length?`<table class="t"><tbody>${watch.map(w=>`<tr><td>ม.${w.r.level}/${w.r.room}</td><td>${esc(w.r.teachers)}</td><td>${w.rate}% ${bar(w.rate,15,'#e0557a')}</td></tr>`).join('')}</tbody></table>`:'<p class="sub">ยังไม่มีข้อมูล</p>'}
+    <h3>ความครอบคลุมตัวบ่งชี้ (จำนวนห้องที่จัดแล้ว จากห้องที่ส่งรายงาน ${L.length} ห้อง)</h3><table class="t"><tbody>${HR.indicators().map(i=>{ const n = L.filter(r=>r.inds.includes(i.id)).length; return `<tr><td>${esc(i.num)}. ${esc(i.name)}</td><td style="width:42%">${n}/${L.length} ${bar(n,L.length,'#2f9e6b')}</td></tr>`; }).join('')}</tbody></table>
+    <h3>แนวโน้มรายเดือน</h3><table class="t"><thead><tr><th>เดือน</th><th>ห้องที่ส่ง</th><th>กิจกรรมที่จัด</th><th>อัตราขาด</th></tr></thead><tbody>${trend.map(x=>`<tr><td>${HR.ymName(x.m)}</td><td>${x.n}</td><td>${x.held}</td><td>${x.n?x.rate+'%':'-'}</td></tr>`).join('')}</tbody></table></div>
+  <div class="card"><h2>ตั้งค่าศูนย์รับรายงาน (ผู้ดูแลระบบ)</h2>
+    <div class="form" id="hf">${field('ลิงก์ Web App (ลงท้าย /exec)','url',h.url)}${field('รหัสส่งรายงาน (ให้ครู)','code',h.code)}${field('รหัสผู้ดูแล (ห้ามแจก)','adminCode',h.adminCode)}</div>
+    <p class="sub">จำนวนห้องของแต่ละระดับ (ใช้ตรวจว่าห้องไหนยังไม่ส่ง)</p><div class="form" id="rf">${[1,2,3,4,5,6].map(l=>field('ม.'+l,'r'+l,h.rooms[l]||'','number','min="0" max="30"')).join('')}</div>
+    <div class="row"><button class="btn pink" data-act="saveHub">บันทึกการตั้งค่า</button><button class="btn" data-act="test">ทดสอบการเชื่อมต่อ</button><button class="btn" data-act="pack" ${connected()?'':'disabled'}>คัดลอกรหัสเชื่อมต่อสำหรับครู</button></div>
+    <details><summary><b>วิธีติดตั้งศูนย์รับรายงาน (ทำครั้งเดียว ประมาณ 10 นาที)</b></summary><ol>
+      <li>เข้า Google Drive ด้วยบัญชี @promma.ac.th สร้าง Google Sheets ใหม่ ตั้งชื่อ “HOMEROOM 2569 รายงานรวม”</li>
+      <li>เมนู ส่วนขยาย → Apps Script แล้ว <a href="#" data-act="code">คัดลอกโค้ด</a> ไปวางแทนโค้ดเดิมทั้งหมด กดบันทึก</li>
+      <li>เลือกฟังก์ชัน <b>setup</b> แล้วกด เรียกใช้ อนุญาตสิทธิ์ เมื่อเสร็จเปิด “บันทึกการเรียกใช้งาน” จะเห็นรหัสส่งรายงานและรหัสผู้ดูแล</li>
+      <li>กด ทำให้ใช้งานได้ → การทำให้ใช้งานได้รายการใหม่ → ประเภท เว็บแอป · เรียกใช้ในฐานะ <b>ฉัน</b> · ผู้มีสิทธิ์เข้าถึง <b>ทุกคน</b> แล้วคัดลอก URL (ลงท้าย /exec)</li>
+      <li>นำ URL และรหัสทั้งสองมาใส่ในช่องด้านบน กด “ทดสอบ” แล้ว “คัดลอกรหัสเชื่อมต่อ” ส่งให้ครู</li></ol>
+      <p class="sub">“ทุกคน” หมายถึงเข้าถึงลิงก์ได้ แต่การส่งต้องใช้รหัส และการอ่านข้อมูลต้องใช้รหัสผู้ดูแล ข้อมูลทั้งหมดอยู่ใน Sheet ของโรงเรียน ถ้ารหัสรั่ว ให้ลบ SUBMIT_CODE ใน Project Settings แล้วรัน setup ใหม่</p></details></div>`;
+  const rd = () => { f.year=+$('#y').value||f.year; f.term=+$('#t').value; f.month=$('#m').value; f.rows=null; f.msg=''; HR.render(); };
+  $('#y').onchange = $('#t').onchange = rd; $('#m').onchange = () => { f.month=$('#m').value; HR.render(); };
+  $('#hf').onchange = () => { const d = formData($('#hf')); h.url = d.url.trim(); h.code = d.code.trim(); h.adminCode = d.adminCode.trim(); if (h.url && !okUrl(h.url)) HR.toast('ลิงก์ต้องขึ้นต้น https://script.google.com/macros/s/ และลงท้าย /exec','bad',5000); HR.save('schoolProfile'); };
+  $('#rf').onchange = () => { const d = formData($('#rf')); [1,2,3,4,5,6].forEach(l=>h.rooms[l]=Math.max(0,Math.min(30,+d['r'+l]||0))); HR.save('schoolProfile'); };
+  const csvc = v => `"${String(v??'').replace(/"/g,'""')}"`;
+  HR.actions(el, {
+    saveHub: () => { HR.save('schoolProfile'); HR.toast('บันทึกแล้ว'); HR.render(); },
+    load: async (id,b) => { b.disabled = true; b.textContent = 'กำลังดึง…'; try { f.rows = await HR.hubList(f.year, f.term); f.msg = 'ดึงข้อมูลเมื่อ '+new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'})+' น.'; } catch(e){ HR.toast(e.message,'bad',7000); } HR.render(); },
+    imp: async () => { const i = document.createElement('input'); i.type='file'; i.accept='.json,application/json'; i.multiple=true; i.onchange = async () => { let n=0; for (const file of i.files){ try { const o = JSON.parse(await file.text()); if (o.hrSummary && /^\d{4}-\d{2}$/.test(o.month)){ const r = {...o, teachers:[].concat(o.teachers||[]).join(', '), inds:[].concat(o.inds||[])}; HR.imported = HR.imported.filter(x=>sentKey(x)!==sentKey(r)); HR.imported.push(r); n++; } } catch(e){} } HR.toast(n?`นำเข้า ${n} ไฟล์`:'ไม่พบไฟล์สรุปที่ถูกต้อง', n?'':'bad'); HR.render(); }; i.click(); },
+    csv: () => HR.download(`ติดตามการส่ง_${f.month}.csv`, '\ufeff'+[['ระดับ','ห้อง','สถานะ','ครูที่ปรึกษา','นักเรียน','จัดแล้ว','ตามแผน','ขาด(คน-ครั้ง)','ส่งเมื่อ'],...[1,2,3,4,5,6].flatMap(l=>Array.from({length:Math.max(expected(l),0)},(_,i)=>{ const r = cur.find(x=>x.level==l&&x.room==i+1); return [l,i+1,r?'ส่งแล้ว':'ยังไม่ส่ง',r?.teachers,r?.students,r?.held,r?.planned,r?.absentTimes,r?.sentAt]; }))].map(r=>r.map(csvc).join(',')).join('\r\n'), 'text/csv;charset=utf-8'),
+    pdf: () => { const t = HR.docTemplate('monthly'); HR.showPreview('สรุปผู้บริหาร '+f.month, () => HR.paginate(summaryBlocks(), {...t, pageNumber:'none'})); },
+    test: async () => { try { const j = await call(`${h.url}?action=ping&code=${encodeURIComponent(h.code)}`); if (!j.ok) throw new Error('เชื่อมต่อได้ แต่รหัสส่งรายงานไม่ถูกต้อง'); if (h.adminCode){ await HR.hubList(f.year, f.term); } HR.toast('เชื่อมต่อสำเร็จ','',4000); } catch(e){ HR.toast(e.message,'bad',7000); } },
+    pack: async () => { try { await navigator.clipboard.writeText(HR.hubPack()); HR.toast('คัดลอกแล้ว ส่งให้ครูวางในหน้า “ส่งรายงานรายเดือน”'); } catch(e){ HR.modal('รหัสเชื่อมต่อ', `<textarea readonly rows="4" style="width:100%">${esc(HR.hubPack())}</textarea>`, [{text:'ปิด'}]); } },
+    code: async (id,b,e) => { e.preventDefault(); try { await navigator.clipboard.writeText(HR.HUB_SCRIPT); HR.toast('คัดลอกโค้ดแล้ว'); } catch(_){ HR.modal('โค้ด Apps Script', `<textarea readonly rows="14" style="width:100%">${esc(HR.HUB_SCRIPT)}</textarea>`, [{text:'ปิด'}]); } }
+  });
+};
+})();
 </script>
 <script>
 /* เครื่องจัดหน้า A4 และหน้าต่างตัวอย่างก่อนพิมพ์ — แบ่งหน้าเองเพื่อให้หัว/ท้ายกระดาษและเลขหน้าถูกต้องทุกเบราว์เซอร์ */
