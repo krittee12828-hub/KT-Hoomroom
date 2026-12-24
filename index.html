@@ -325,6 +325,27 @@ label.f.wide{width:100%}
 @media (max-width:640px){.inrow{flex-direction:column}.dbhero{padding:14px}.dbhero .dot{width:44px;height:44px}}
 #view .card>h2 .badge{margin-right:6px;min-width:1.9em;text-align:center}
 .table-wrap td:nth-child(2){color:var(--muted)}
+/* v15 · โหมดคมชัดสูง = น้ำเงิน–ชมพู (ไม่ใช้ดำ/เหลืองอีกต่อไป) */
+:root[data-theme=contrast]{--navy:#0b1a66;--navy2:#1d34b8;--pink:#ff5fa8;--pink-soft:#ffe3f1;--blue:#e6ecff;--blue2:#1d34b8;--bg:#f4f6ff;--card:#fff;--text:#0a1033;--muted:#2a3358;--line:#1d34b8;--ok:#006b2e;--bad:#b00050;--warn:#7a3d00;--shadow:0 8px 24px rgba(29,52,184,.18);--grad:linear-gradient(135deg,#1d34b8 0%,#7a2fc0 60%,#d9307f 100%);--grad2:linear-gradient(135deg,#e0358a,#b3146b)}
+:root[data-theme=contrast] .card,:root[data-theme=contrast] input,:root[data-theme=contrast] select,:root[data-theme=contrast] textarea{border:2px solid #1d34b8;border-radius:16px}
+:root[data-theme=contrast] .card{background:#fff}
+:root[data-theme=contrast] input:focus,:root[data-theme=contrast] select:focus,:root[data-theme=contrast] textarea:focus{outline:3px solid #ff5fa8;outline-offset:1px}
+:root[data-theme=contrast] .btn{background:var(--grad);color:#fff;border:2px solid #0b1a66}
+:root[data-theme=contrast] .btn.pink{background:var(--grad2);color:#fff;border-color:#8a0d52}
+:root[data-theme=contrast] .btn.ghost,:root[data-theme=contrast] .btn.danger{background:#fff;color:#0b1a66;border-color:#1d34b8}
+:root[data-theme=contrast] .btn.danger{color:#b00050;border-color:#b00050}
+:root[data-theme=contrast] #sidebar{background:linear-gradient(180deg,#0b1a66 0%,#1d34b8 55%,#6a1f9a 100%)}
+:root[data-theme=contrast] #nav a.on{outline:3px solid #ff5fa8;background:rgba(255,255,255,.16)}
+:root[data-theme=contrast] .hero{background:var(--grad)}
+:root[data-theme=contrast] .hero::after{background:radial-gradient(circle,rgba(255,150,205,.7),transparent 70%)}
+:root[data-theme=contrast] #topbar{background:#fff;border-bottom:2px solid #1d34b8}
+:root[data-theme=contrast] .tile:hover,:root[data-theme=contrast] .tile:focus-visible{outline-color:#ff5fa8}
+:root[data-theme=contrast] .kpi{border-left-color:#ff5fa8}
+:root[data-theme=contrast] .badge{background:#e6ecff;color:#0b1a66;border:1px solid #1d34b8}
+:root[data-theme=contrast] .badge.ok{background:#dcf7e8;color:#005226;border-color:#006b2e}
+:root[data-theme=contrast] .badge.bad{background:#ffe0ee;color:#8a0033;border-color:#b00050}
+:root[data-theme=contrast] .badge.warn{background:#fff0d6;color:#5c2d00;border-color:#7a3d00}
+.tile:hover,.tile:focus-visible{outline-color:#ff86c0}
 </style>
 </head>
 <body>
