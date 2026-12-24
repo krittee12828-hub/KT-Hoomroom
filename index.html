@@ -346,6 +346,12 @@ label.f.wide{width:100%}
 :root[data-theme=contrast] .badge.bad{background:#ffe0ee;color:#8a0033;border-color:#b00050}
 :root[data-theme=contrast] .badge.warn{background:#fff0d6;color:#5c2d00;border-color:#7a3d00}
 .tile:hover,.tile:focus-visible{outline-color:#ff86c0}
+/* เครดิตผู้พัฒนา */
+#credit{text-align:center;padding:14px 12px 22px;font-size:.82rem;color:var(--muted)}#credit b{background:var(--grad,linear-gradient(135deg,#2f55c0,#e0509a));-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent}
+:root[data-theme=contrast] #credit{color:#2a3358}
+#lock::after{content:'พัฒนาโดย งาน IT Prommanusorn';position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:.82rem;color:rgba(255,255,255,.85);pointer-events:none}
+@media (max-width:900px){#credit{padding-bottom:84px}}
+@media print{#credit{display:none!important}}
 </style>
 </head>
 <body>
@@ -367,6 +373,7 @@ label.f.wide{width:100%}
       <button class="icon-btn" id="btnTheme" aria-label="สลับโหมดสว่าง/มืด">🌓</button>
     </header>
     <main id="view" tabindex="-1"></main>
+    <footer id="credit">พัฒนาโดย <b>งาน IT Prommanusorn</b></footer>
   </div>
   <nav id="bottomnav"></nav>
 </div>
@@ -2808,16 +2815,47 @@ HR.coverHTML = (t, ctx, edit) => {
 HR.coverCtx = () => ({cls:HR.current(), term:HR.db.settings.term, year:HR.db.settings.year, teacherCount:3});
 HR.previewCover = id => { const t = HR.cover(id), c = HR.current(); HR.showPreview(`หน้าปกโฮมรูม${c?` ม.${c.level}-${c.room} ${c.year}`:''}`, () => HR.paginate([{cover:HR.coverHTML(t, HR.coverCtx())}], {margins:{t:10,l:10,r:10,b:10}})); };
 
+
+/* ---------- นำเข้าปก A4 (ปกหน้า / ปกหลัง) จากไฟล์ภาพ ---------- */
+HR.A4 = {w:210, h:297, px:[1240,1754]};
+HR.importCover = async side => {
+  const f = await HR.pickFile('image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp,.pdf,application/pdf'); if (!f) return null;
+  if (/pdf$/i.test(f.type) || /\.pdf$/i.test(f.name)){ HR.toast('ยังนำเข้า PDF ตรงๆ ไม่ได้ — ส่งออกหน้าปกเป็น PNG หรือ JPG (A4 หน้าเดียว) แล้วนำเข้าอีกครั้ง','bad',9000); return null; }
+  if (!/^image\/(png|jpeg|webp)$/.test(f.type)){ HR.toast('รองรับเฉพาะไฟล์ภาพ PNG, JPG, JPEG และ WebP','bad'); return null; }
+  if (f.size > 20*1024*1024){ HR.toast('ไฟล์ใหญ่เกิน 20 MB กรุณาลดขนาดไฟล์','bad'); return null; }
+  const url = URL.createObjectURL(f);
+  try {
+    const img = await new Promise((res, rej) => { const im = new Image(); im.onload=()=>res(im); im.onerror=rej; im.src=url; });
+    const ratio = img.width/img.height, target = HR.A4.w/HR.A4.h, off = Math.abs(ratio-target)/target;
+    if (Math.min(img.width,img.height) < 700 && !await HR.confirm(`ภาพมีความละเอียดต่ำ (${img.width}×${img.height} พิกเซล) อาจไม่คมชัดเมื่อพิมพ์\nนำเข้าต่อหรือไม่?`,'นำเข้าต่อ',false)) return null;
+    if (off > .04 && !await HR.confirm(`ภาพนี้ไม่ใช่สัดส่วน A4 (${img.width}×${img.height} พิกเซล)\nระบบจะครอปตรงกลางภาพให้เต็มหน้า A4 (210×297 มม.)\nนำเข้าต่อหรือไม่?`,'นำเข้าต่อ',false)) return null;
+    const [W,H] = HR.A4.px, c = document.createElement('canvas'); c.width=W; c.height=H; const g = c.getContext('2d');
+    g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+    let sw = img.width, sh = img.height; if (ratio > target) sw = Math.round(sh*target); else sh = Math.round(sw/target);
+    g.drawImage(img, Math.round((img.width-sw)/2), Math.round((img.height-sh)/2), sw, sh, 0, 0, W, H);
+    const data = c.toDataURL('image/jpeg', .88);
+    const label = side==='back' ? 'ปกหลัง' : 'ปกหน้า', base = f.name.replace(/\.[^.]+$/,'').slice(0,40) || label;
+    const t = {id:HR.uid('cv'), name:`${label}: ${base}`, font:'TH Sarabun New', side, imported:true, bg:{color:'#ffffff',image:data,opacity:100}, frame:{style:'none',color:'#14284b',width:2}, elements:[], updatedAt:new Date().toISOString()};
+    HR.db.coverTemplates.push(t); HR.save('coverTemplates');
+    const key = side==='back' ? 'defaultBackCoverId' : 'defaultCoverId';
+    if (side==='back' ? !HR.db.settings.defaultBackCoverId : false){ HR.db.settings.defaultBackCoverId = t.id; HR.save('settings'); }
+    HR.toast(`นำเข้า${label}แล้ว${side==='back'?'':' · กด “ตั้งเป็นปกหน้า” เพื่อใช้เป็นค่าเริ่มต้น'}`,'',5000); return t;
+  } catch(e){ HR.toast('เปิดไฟล์ภาพไม่ได้ ลองบันทึกเป็น PNG หรือ JPG ใหม่','bad',6000); return null; }
+  finally { URL.revokeObjectURL(url); }
+};
+
 /* ทำให้กระดาษย่อ/ขยายพอดีกรอบ */
 HR.fitStage = (box, width) => { const k = width/793.7; box.style.width = width+'px'; box.style.height = 1120.9*k+'px'; box.firstElementChild.style.transform = `scale(${k})`; return k; };
 
 HR.views.cover = (el, id) => {
   if (id) return HR.editCover(el, id);
-  const def = HR.db.settings.defaultCoverId;
+  const def = HR.db.settings.defaultCoverId, defB = HR.db.settings.defaultBackCoverId;
   el.innerHTML = `<h1>ออกแบบหน้าปก</h1><p class="sub">ชื่อชั้นและครูที่ปรึกษาดึงจากข้อมูลล่าสุดของห้องที่เลือกโดยอัตโนมัติ</p>
   <div class="card row"><button class="btn pink" data-act="new">+ ออกแบบใหม่เอง</button><span class="sub">แม่แบบของระบบแก้ไขได้ โดยระบบจะทำสำเนาให้</span></div>
-  <div class="thumbs">${HR.covers().map(t=>`<div class="thumb ${t.id===def?'def':''}"><div class="stage-box">${HR.coverHTML(t, HR.coverCtx())}</div><b>${esc(t.name)}</b> ${t.id===def?'<span class="badge ok">ค่าเริ่มต้น</span>':''}
-    <div class="row" style="margin-top:6px"><button class="btn small" data-act="edit" data-id="${t.id}">แก้ไข</button><button class="btn small ghost" data-act="view" data-id="${t.id}">ดู / PDF</button><button class="btn small ghost" data-act="copy" data-id="${t.id}">ทำสำเนา</button><button class="btn small ghost" data-act="def" data-id="${t.id}">ตั้งเป็นเริ่มต้น</button>${t.builtin?'':`<button class="btn small danger" data-act="del" data-id="${t.id}">ลบ</button>`}</div></div>`).join('')}</div>`;
+  <div class="card"><h2>📥 นำเข้าปก A4 (ปกหน้า / ปกหลัง)</h2><p class="sub">นำเข้าภาพปกที่ออกแบบไว้แล้ว (เช่น จาก Canva หรือ PowerPoint) ขนาด A4 แนวตั้ง 210×297 มม. · ไฟล์ PNG/JPG/WebP · แนะนำ 1240×1754 พิกเซลขึ้นไป · ถ้าสัดส่วนไม่ใช่ A4 ระบบจะครอปให้พอดี</p>
+    <div class="row"><button class="btn pink" data-act="impFront">📘 นำเข้าปกหน้า</button><button class="btn" data-act="impBack">📕 นำเข้าปกหลัง</button></div></div>
+  <div class="thumbs">${HR.covers().map(t=>`<div class="thumb ${t.id===def||t.id===defB?'def':''}"><div class="stage-box">${HR.coverHTML(t, HR.coverCtx())}</div><b>${esc(t.name)}</b> ${t.id===def?'<span class="badge ok">ปกหน้าเริ่มต้น</span>':''}${t.id===defB?' <span class="badge ok">ปกหลังเริ่มต้น</span>':''}${t.imported?' <span class="badge">นำเข้า</span>':''}
+    <div class="row" style="margin-top:6px"><button class="btn small" data-act="edit" data-id="${t.id}">แก้ไข</button><button class="btn small ghost" data-act="view" data-id="${t.id}">ดู / PDF</button><button class="btn small ghost" data-act="copy" data-id="${t.id}">ทำสำเนา</button><button class="btn small ghost" data-act="def" data-id="${t.id}">ตั้งเป็นปกหน้า</button><button class="btn small ghost" data-act="defBack" data-id="${t.id}">ตั้งเป็นปกหลัง</button>${t.builtin?'':`<button class="btn small danger" data-act="del" data-id="${t.id}">ลบ</button>`}</div></div>`).join('')}</div>`;
   $$('.stage-box',el).forEach(b => HR.fitStage(b, Math.min(210, b.parentElement.clientWidth-20)));
   const copy = (t, name) => { const n = JSON.parse(JSON.stringify(t)); n.id = HR.uid('cv'); n.name = name || t.name+' (สำเนา)'; n.builtin=false; n.updatedAt=new Date().toISOString(); HR.db.coverTemplates.push(n); HR.save('coverTemplates'); return n; };
   HR.actions(el, {
@@ -2826,7 +2864,10 @@ HR.views.cover = (el, id) => {
     view: id=>HR.previewCover(id),
     copy: id=>{ copy(HR.cover(id)); HR.render(); },
     def: id=>{ HR.db.settings.defaultCoverId=id; HR.save('settings'); HR.render(); },
-    del: async id=>{ if (!await HR.confirm('ลบหน้าปกนี้? (ไม่กระทบข้อมูลกิจกรรม)','ลบ')) return; HR.db.coverTemplates = HR.db.coverTemplates.filter(t=>t.id!==id); if (HR.db.settings.defaultCoverId===id) HR.db.settings.defaultCoverId='cv-school'; HR.save('coverTemplates','settings'); HR.render(); }
+    defBack: id=>{ HR.db.settings.defaultBackCoverId = HR.db.settings.defaultBackCoverId===id ? '' : id; HR.save('settings'); HR.toast(HR.db.settings.defaultBackCoverId?'ตั้งเป็นปกหลังเริ่มต้นแล้ว':'ยกเลิกปกหลังเริ่มต้นแล้ว'); HR.render(); },
+    impFront: async ()=>{ const t = await HR.importCover('front'); if (t){ if (await HR.confirm('ตั้งปกที่นำเข้านี้เป็นปกหน้าเริ่มต้นเลยหรือไม่?','ตั้งเป็นปกหน้า',false)){ HR.db.settings.defaultCoverId = t.id; HR.save('settings'); } HR.render(); } },
+    impBack: async ()=>{ const t = await HR.importCover('back'); if (t) HR.render(); },
+    del: async id=>{ if (!await HR.confirm('ลบหน้าปกนี้? (ไม่กระทบข้อมูลกิจกรรม)','ลบ')) return; HR.db.coverTemplates = HR.db.coverTemplates.filter(t=>t.id!==id); if (HR.db.settings.defaultCoverId===id) HR.db.settings.defaultCoverId='cv-school'; if (HR.db.settings.defaultBackCoverId===id) HR.db.settings.defaultBackCoverId=''; HR.save('coverTemplates','settings'); HR.render(); }
   });
 };
 
@@ -3053,6 +3094,8 @@ HR.buildReport = r => {
     }
     if (o.signPage) blocks.push(...signPage(R));
   }
+  const back = r.backId || HR.db.settings.defaultBackCoverId;
+  if (r.type!=='blank' && o.back && back && HR.covers().some(x=>x.id===back)) blocks.push({cover:HR.coverHTML(HR.cover(back), {cls:c, term:r.type==='full'?'1–2':r.term, month:r.type==='monthly'?r.month:'', teacherCount:o.teacherCount, logo:o.logo, illus:o.illus})});
   const st = {font:t.font, size:t.size, margins:t.margins, header:t.header, footer:t.footer, pageNumber:t.pageNumber};
   return HR.paginate(blocks, st);
 };
@@ -3074,14 +3117,15 @@ HR.views.reports = el => {
   r.options = r.options || HR.defaultOptions(); r.term = r.term || s.term; r.classId = c.id;
   const months = [...new Set([...HR.monthsOf(HR.period(c.year,1)), ...HR.monthsOf(HR.period(c.year,2)), ...HR.actsOf(c.id).map(a=>HR.ym(a.date))])].filter(Boolean).sort();
   if (!months.includes(r.month)) r.month = HR.actsOf(c.id).map(a=>HR.ym(a.date)).filter(Boolean).sort().pop() || months[0] || HR.isoDate(new Date()).slice(0,7);
+  if (r.options.back===undefined) r.options.back = !!s.defaultBackCoverId;
   const o = r.options, tpls = HR.db.documentTemplates.filter(t=>t.type===r.type);
   el.innerHTML = `<h1>สร้างรายงาน PDF</h1><p class="sub">${esc(HR.classLabel(c))}</p>
   <div class="card"><div class="form" id="rf">
     ${select('ประเภทรายงาน','type',['monthly','term','full','blank'].map(k=>[k,HR.TYPES[k]]),r.type)}
     ${r.type==='term'?select('ภาคเรียน','term',[[1,'ภาคเรียนที่ 1'],[2,'ภาคเรียนที่ 2']],r.term):''}
     ${r.type==='monthly'?select('เดือน','month',(months.length?months:[r.month]).map(m=>[m,HR.ymName(m)]),r.month):''}
-    ${r.type!=='blank'?select('เทมเพลตเอกสาร','templateId',[['','มาตรฐาน'],...tpls.map(t=>[t.id,t.name])],r.templateId) + select('หน้าปก','coverId',[['','ค่าเริ่มต้น / ตามเทมเพลต'],...HR.covers().map(t=>[t.id,t.name])],r.coverId) + select('จำนวนครูที่แสดง','o_teacherCount',[[1,'1 คน'],[2,'2 คน'],[3,'3 คน']],o.teacherCount) + select('ลายเซ็น','o_signMode',[['digital','แสดงลายเซ็นดิจิทัล (ถ้ามี)'],['blank','เว้นช่องลงนาม']],o.signMode):''}
-  </div>${r.type!=='blank'?`<div class="grid" id="ro">${[['cover','มีหน้าปก'],['logo','แสดงตราโรงเรียน'],['illus','แสดงภาพประกอบ'],['preface','รวมคำนำ'],['schedule','รวมกำหนดการ'],['stats','รวมสถิติ'],['summary','รวมหน้าสรุป'],['absence','รวมรายชื่อนักเรียนขาด'],['signPage','รวมหน้าลงนามท้ายเล่ม'],['onlyDone','เฉพาะกิจกรรมที่บันทึกแล้ว'],['extraSigners','เพิ่มผู้ลงนามของโรงเรียน']]
+    ${r.type!=='blank'?select('เทมเพลตเอกสาร','templateId',[['','มาตรฐาน'],...tpls.map(t=>[t.id,t.name])],r.templateId) + select('ปกหน้า','coverId',[['','ค่าเริ่มต้น / ตามเทมเพลต'],...HR.covers().map(t=>[t.id,t.name])],r.coverId) + select('ปกหลัง','backId',[['','ค่าเริ่มต้น'+(s.defaultBackCoverId?'':' (ยังไม่ได้ตั้ง)')],...HR.covers().map(t=>[t.id,t.name])],r.backId||'') + select('จำนวนครูที่แสดง','o_teacherCount',[[1,'1 คน'],[2,'2 คน'],[3,'3 คน']],o.teacherCount) + select('ลายเซ็น','o_signMode',[['digital','แสดงลายเซ็นดิจิทัล (ถ้ามี)'],['blank','เว้นช่องลงนาม']],o.signMode):''}
+  </div>${r.type!=='blank'?`<div class="grid" id="ro">${[['cover','มีปกหน้า'],['back','มีปกหลัง'],['logo','แสดงตราโรงเรียน'],['illus','แสดงภาพประกอบ'],['preface','รวมคำนำ'],['schedule','รวมกำหนดการ'],['stats','รวมสถิติ'],['summary','รวมหน้าสรุป'],['absence','รวมรายชื่อนักเรียนขาด'],['signPage','รวมหน้าลงนามท้ายเล่ม'],['onlyDone','เฉพาะกิจกรรมที่บันทึกแล้ว'],['extraSigners','เพิ่มผู้ลงนามของโรงเรียน']]
     .filter(([k])=>r.type!=='monthly'||!['preface','schedule','signPage'].includes(k)).map(([k,l])=>check(l,'o_'+k,o[k])).join('')}</div>`:''}
   <p class="sub">บันทึกการโฮมรูมพิมพ์ครั้งละ 1 หน้า A4 หน้าสรุปและสถิติเป็นตัวเลือกเสริม</p><div class="row"><button class="btn pink" data-act="go">ดูตัวอย่าง / สร้าง PDF</button></div></div>`;
   el.onchange = e => { const n = e.target.name; if (!n) return; const v = e.target.type==='checkbox'?e.target.checked:e.target.value;
