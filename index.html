@@ -1500,7 +1500,7 @@ HR.views.activities = (el, id) => {
   const shown = list.filter(a => (!f.month || HR.ym(a.date)===f.month) && (!f.q || (a.title+HR.indLabel(a.indicatorId)).includes(f.q)));
   const groups = [...new Set(shown.map(a=>HR.ym(a.date)))];
   el.innerHTML = `<h1>บันทึกกิจกรรมโฮมรูม</h1><p class="sub">${esc(HR.classLabel(c))}</p>
-  <div class="card row bulk"><label class="check"><input type="checkbox" class="pick" id="all"> เลือกทั้งหมด</label><span class="grow" id="nsel"></span><button class="btn" data-act="bulkDone">✓ บันทึกที่เลือก</button><button class="btn ghost" data-act="bulkDraft">กลับเป็นร่าง</button></div>
+  <div class="card row bulk"><label class="check"><input type="checkbox" class="pick" id="all"> เลือกทั้งหมด</label><span class="grow" id="nsel"></span><button class="btn" data-act="bulkDone">✓ บันทึกที่เลือก</button><button class="btn ghost" data-act="bulkDraft">กลับเป็นร่าง</button><button class="btn danger" data-act="bulkDel">🗑️ ลบที่เลือก</button>${HR.lastDeleted&&HR.lastDeleted.length?`<button class="btn ghost" data-act="undoDel">↩ กู้คืนที่เพิ่งลบ (${HR.lastDeleted.length})</button>`:''}</div>
   <div class="card row">
     <select id="term" style="max-width:170px">${opts([[1,'ภาคเรียนที่ 1'],[2,'ภาคเรียนที่ 2']],s.term)}</select>
     <select id="month" style="max-width:200px">${opts([['','ทุกเดือน'],...months.map(m=>[m,HR.ymName(m)])],f.month)}</select>
@@ -1535,13 +1535,21 @@ HR.views.activities = (el, id) => {
       const warn = [[count(a=>a.date>today),'ยังไม่ถึงวันจัดกิจกรรม'], [count(a=>a.exampleText && a.content===a.exampleText),'ยังใช้เนื้อหาตัวอย่างที่ไม่ได้แก้'], [count(a=>!a.result),'ยังไม่ได้กรอกผลที่เกิด'], [count(a=>!a.absent.length),'จะพิมพ์ว่าไม่มีนักเรียนขาด']].filter(x=>x[0]).map(x=>`${x[1]} ${x[0]} รายการ`);
       if (await HR.confirm(`บันทึก ${ok.length} รายการ?${warn.length?'\n\nโปรดตรวจ\n• '+warn.join('\n• '):''}`,'บันทึก',false)) setStatus(ok,'done',`บันทึกแล้ว ${ok.length} รายการ${skip?` · ข้าม ${skip} รายการที่ข้อมูลไม่ครบ`:''}`); },
     bulkDraft: ()=>{ const l = chosen(); if (l.length) setStatus(l,'draft',`เปลี่ยนเป็นร่าง ${l.length} รายการ`); },
+    bulkDel: async ()=>{ const l = chosen(); if (!l.length) return;
+      const done = l.filter(a=>a.status==='done').length, name = a => `${a.date?HR.thDate(a.date,true):'ไม่ระบุวันที่'} · ${HR.indLabel(a.indicatorId)}`;
+      const list = l.slice(0,5).map(a=>'• '+name(a)).join('\n') + (l.length>5 ? `\n… และอีก ${l.length-5} รายการ` : '');
+      if (!await HR.confirm(`ลบกิจกรรมที่เลือก ${l.length} รายการ?\n\n${list}${done?`\n\n⚠️ ในนี้มี “บันทึกแล้ว” ${done} รายการ`:''}\n\nการลบไม่สามารถย้อนกลับได้ (กู้คืนได้เฉพาะตอนที่ยังไม่ปิดหน้านี้ หรือจากไฟล์สำรอง)`,`ลบ ${l.length} รายการ`)) return;
+      const ids = new Set(l.map(a=>a.id)); HR.lastDeleted = l.map(a=>JSON.parse(JSON.stringify(a)));
+      HR.db.activityRecords = HR.db.activityRecords.filter(a=>!ids.has(a.id)); HR.save('activityRecords'); HR.actSel.clear(); HR.render(); HR.toast(`ลบแล้ว ${l.length} รายการ · กด “กู้คืนที่เพิ่งลบ” ได้ถ้าลบผิด`,'',7000); },
+    undoDel: ()=>{ const l = HR.lastDeleted || []; if (!l.length) return; const have = new Set(HR.db.activityRecords.map(a=>a.id));
+      l.filter(a=>!have.has(a.id)).forEach(a=>HR.db.activityRecords.push(a)); HR.lastDeleted = null; HR.save('activityRecords'); HR.render(); HR.toast(`กู้คืนแล้ว ${l.length} รายการ`); },
     gen: ()=>HR.generateForm(),
     new: ()=>add({date:HR.isoDate(new Date())}),
     topic: ()=>HR.chooseTopic(t=>add({date:HR.isoDate(new Date()), ...HR.fromTopic(t)})),
     open: id=>HR.go('activities/'+id),
     copy: id=>{ const a = find(id); add({...JSON.parse(JSON.stringify(a)), id:HR.uid('ac'), status:'draft', absent:[], result:'', problem:'', solution:'', suggestion:'', date:'', week:''}); },
     shift: id=>{ const a = find(id); HR.formModal('เลื่อนวันจัดกิจกรรม', field('วันที่ใหม่','date',a.date,'date'), d=>{ a.date=d.date; a.week=HR.weekOf(d.date,HR.period(c.year,a.term)); if (!d.date) a.status='draft'; a.updatedAt=new Date().toISOString(); HR.save('activityRecords'); HR.render(); }); },
-    del: async id=>{ if (await HR.confirm(`ลบกิจกรรม “${find(id).title||HR.indLabel(find(id).indicatorId)}”?`,'ลบ')){ HR.db.activityRecords = HR.db.activityRecords.filter(a=>a.id!==id); HR.save('activityRecords'); HR.render(); } }
+    del: async id=>{ if (await HR.confirm(`ลบกิจกรรม “${find(id).title||HR.indLabel(find(id).indicatorId)}”?`,'ลบ')){ HR.lastDeleted = [JSON.parse(JSON.stringify(find(id)))]; HR.db.activityRecords = HR.db.activityRecords.filter(a=>a.id!==id); HR.save('activityRecords'); HR.render(); HR.toast('ลบแล้ว · กด “กู้คืนที่เพิ่งลบ” ได้ถ้าลบผิด','',6000); } }
   });
 };
 
