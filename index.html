@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://accounts.google.com/gsi/;  frame-src https://accounts.google.com/gsi/; object-src 'none'; base-uri 'none'">
-<meta name="theme-color" content="#14284b">
+<meta name="theme-color" content="#2745cf">
 <title>ระบบโฮมรูมและสร้างรายงาน 2569</title>
 <style>
 /* TH Sarabun New © SIPA — สัญญาอนุญาต GPL v2 พร้อมข้อยกเว้นสำหรับฟอนต์ */
@@ -230,7 +230,7 @@ body.locked #app{display:none}
 .steps ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 14px}
 .steps li a{display:flex;gap:10px;align-items:center;color:#fff;text-decoration:none;padding:6px 8px;border-radius:12px;min-height:44px}.steps li a:hover{background:rgba(255,255,255,.12)}
 .steps .dot{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.18);display:inline-flex;align-items:center;justify-content:center;font-weight:800;flex:none}
-.steps li.ok .dot{background:#2fbf7a}.steps li.ok a{opacity:.8}
+.steps li.ok .dot{background:#2fbf7a}.steps li.ok a{opacity:1;color:#e9fff3}
 .allok{position:relative;z-index:1;margin:10px 0 0;font-weight:700}
 :root[data-theme=contrast] .hero{background:#000}
 @media (max-width:1100px){#sidebar{width:290px}}
@@ -267,6 +267,50 @@ html[data-zoom=lg]{font-size:calc(var(--fs)*1.15)!important}html[data-zoom=xl]{f
 .tile:hover,.tile:focus-visible{transform:translateY(-2px);outline:3px solid #ffd21f}.tile span{font-size:2rem}.tile b{font-size:1.15rem}.tile small{color:var(--muted)}
 .syslock{text-align:center;max-width:34rem;margin:20px auto}.lockico{font-size:3rem}
 code,.card li,.card p,.card td{overflow-wrap:anywhere}code{word-break:break-all}
+
+/* ===== v13: โทนน้ำเงิน–ชมพู ทันสมัย ===== */
+:root{--navy:#0b1b66;--navy2:#1f3fd0;--blue2:#2f5bff;--blue:#e8edff;--pink:#ff5aa5;--pink-soft:#ffe8f2;--bg:#f3f5ff;--line:#dde4fb;--text:#121a3d;--muted:#566089;--r:20px;
+  --grad:linear-gradient(135deg,#3f68ff 0%,#2745cf 55%,#1a2f96 100%);--grad2:linear-gradient(135deg,#ff6fb0 0%,#ee3a8f 55%,#d81b78 100%);
+  --shadow:0 1px 2px rgba(30,50,160,.06),0 12px 30px rgba(47,91,255,.10)}
+body{background-image:radial-gradient(900px 420px at 96% -8%,rgba(255,90,165,.14),transparent 62%),radial-gradient(1000px 520px at -6% -12%,rgba(47,91,255,.13),transparent 62%)}
+#sidebar{background:radial-gradient(280px 240px at 0% 100%,rgba(255,90,165,.40),transparent 70%),linear-gradient(185deg,#1d3fd6 0%,#14289a 48%,#0b1b66 100%);box-shadow:6px 0 30px rgba(31,63,208,.22)}
+#nav .grp{color:#ffbad9;font-weight:700}
+#nav a:hover{background:rgba(255,255,255,.12)}
+#nav a.on{background:linear-gradient(90deg,rgba(255,90,165,.42),rgba(255,255,255,.10));box-shadow:inset 4px 0 0 #ff86c0}
+#nav a.on span{background:var(--grad2);box-shadow:0 3px 10px rgba(238,58,143,.45)}
+.brand b{background:linear-gradient(90deg,#fff,#ffd3e8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.btn{background:var(--grad);box-shadow:0 6px 16px rgba(47,91,255,.30)}.btn:hover{box-shadow:0 10px 22px rgba(47,91,255,.38)}
+.btn.pink{background:var(--grad2);color:#fff;box-shadow:0 6px 16px rgba(238,58,143,.34)}.btn.pink:hover{box-shadow:0 10px 22px rgba(238,58,143,.42)}
+.btn.ghost{color:var(--blue2);border-color:#c9d4fb;background:#fff}.btn.ghost:hover{border-color:var(--pink);color:#d81b78}
+.btn.danger{color:#c4185e;border-color:#f08ab8}
+#btnSave{background:var(--grad)}
+.hero{background:linear-gradient(120deg,#3f68ff 0%,#2745cf 48%,#c0268a 118%);box-shadow:0 18px 44px rgba(47,91,255,.30)}
+.hero::after{background:radial-gradient(circle,rgba(255,120,185,.65),transparent 70%);width:260px;height:260px}
+.stat::before{width:6px;background:var(--grad2)}.stat b{color:var(--blue2)}
+.card{border-color:var(--line)}
+table.t th{background:linear-gradient(90deg,#e8edff,#ffeaf4);color:#1a2f96}
+table.t tbody tr:hover td{background:#f4f6ff}
+.note{background:var(--pink-soft);border-left-color:#ff5aa5}
+.badge.ok{background:#dcf6ea;color:#0d6a40}
+.toast{background:linear-gradient(135deg,#2745cf,#1a2f96)}
+.bars i{background:var(--grad2)}
+.bar i{filter:saturate(1.1)}
+a{color:#2f5bff}a:hover{color:#d81b78}
+.tile{border-color:var(--line)}.tile:hover,.tile:focus-visible{outline-color:#ff86c0}
+input:focus,select:focus,textarea:focus{border-color:#ff5aa5;box-shadow:0 0 0 4px rgba(255,90,165,.2)}
+#lock{background:radial-gradient(900px 520px at 15% 0%,#3f68ff 0%,transparent 62%),radial-gradient(800px 520px at 100% 100%,rgba(255,90,165,.55) 0%,transparent 62%),linear-gradient(160deg,#1a2f96,#0b1b66)}
+.lockbox{border-top:6px solid #ff5aa5}
+.uav{background:linear-gradient(135deg,hsl(var(--h) 75% 55%),hsl(calc(var(--h) + 40) 70% 42%))}
+:root[data-theme=dark]{--navy:#070c2b;--navy2:#1a2a80;--bg:#090e2b;--card:#111a47;--text:#eaf0ff;--muted:#a9b6e0;--line:#243370;--blue:#1b2a72;--blue2:#8aa8ff;--pink:#ff7dba;--pink-soft:#3b1a3e;--shadow:0 1px 2px rgba(0,0,0,.35),0 12px 30px rgba(0,0,0,.30)}
+:root[data-theme=dark] body{background-image:radial-gradient(900px 420px at 96% -8%,rgba(255,90,165,.16),transparent 62%),radial-gradient(1000px 520px at -6% -12%,rgba(63,104,255,.20),transparent 62%)}
+:root[data-theme=dark] #sidebar{background:radial-gradient(280px 240px at 0% 100%,rgba(255,90,165,.30),transparent 70%),linear-gradient(185deg,#142070,#0a1240 55%,#060b26)}
+:root[data-theme=dark] table.t th{background:linear-gradient(90deg,#1b2a72,#3a1f55);color:#dfe7ff}
+:root[data-theme=dark] table.t tbody tr:hover td{background:#16215c}
+:root[data-theme=dark] .btn.ghost{background:#16215c;color:#bcd0ff;border-color:#2c3d86}
+:root[data-theme=dark] .stat b{color:#9fb8ff}:root[data-theme=dark] .note{background:#2b1840}
+:root[data-theme=dark] a{color:#9fb8ff}:root[data-theme=dark] a:hover{color:#ff9fcb}
+:root[data-theme=contrast] .btn.pink{background:#ffd400;color:#000}:root[data-theme=contrast] #sidebar{background:#000}:root[data-theme=contrast] .hero{background:#000}
+.steps li a{color:#fff}.steps li.ok a{color:#d9ffea}
 </style>
 </head>
 <body>
