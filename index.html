@@ -250,6 +250,23 @@ body.locked #app{display:none}
 .btn.danger{background:#fde3e8;color:#9b1c3a;border-color:#ee8aa0}
 [data-theme=dark] .room.pend{background:#4a3a0e;color:#ffd770}[data-theme=dark] .room.ret{background:#4d1a28;color:#ffb3c4}[data-theme=dark] .room.yes{background:#123d29;color:#8fe3b5}[data-theme=dark] .badge.bad{background:#4d1a28;color:#ffb3c4}[data-theme=dark] .badge.warn{background:#4a3a0e;color:#ffd770}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0}
+
+/* ===== v10: จัดการระบบ + ตัวอักษรปรับตามอุปกรณ์ ===== */
+:root{--fs:20px}
+html{font-size:var(--fs)!important}
+html[data-zoom=lg]{font-size:calc(var(--fs)*1.15)!important}html[data-zoom=xl]{font-size:calc(var(--fs)*1.3)!important}
+@media (max-width:420px){:root{--fs:18px}}                                 /* โทรศัพท์เล็ก */
+@media (min-width:421px) and (max-width:640px){:root{--fs:19px}}          /* โทรศัพท์ */
+@media (min-width:641px) and (max-width:1100px){:root{--fs:20px}}         /* แท็บเล็ต/iPad */
+@media (min-width:1101px){:root{--fs:clamp(20px,calc(16.5px + .3vw),22px)}} /* คอมพิวเตอร์ */
+@media (min-width:1900px){:root{--fs:24px}#view{max-width:1500px}}          /* จอใหญ่/โปรเจกเตอร์ */
+@media (pointer:coarse){.btn,button,select,input:not([type=checkbox]):not([type=radio]),#nav a{min-height:46px}}
+@media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}.table-wrap{margin:0 -4px}table.t{font-size:.9rem}.tiles{grid-template-columns:1fr!important}.row{gap:8px}.row .btn{flex:1 1 auto}}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:14px;margin:14px 0}
+.tile{display:flex;flex-direction:column;gap:4px;padding:18px;border-radius:20px;background:var(--card);border:1px solid var(--line,#dde3f2);box-shadow:var(--shadow);text-decoration:none;color:var(--text);transition:transform .15s}
+.tile:hover,.tile:focus-visible{transform:translateY(-2px);outline:3px solid #ffd21f}.tile span{font-size:2rem}.tile b{font-size:1.15rem}.tile small{color:var(--muted)}
+.syslock{text-align:center;max-width:34rem;margin:20px auto}.lockico{font-size:3rem}
+code,.card li,.card p,.card td{overflow-wrap:anywhere}code{word-break:break-all}
 </style>
 </head>
 <body>
@@ -1012,13 +1029,13 @@ HR.MENU = [
   ['-','','2 · บันทึกข้อมูล'],['activities','📝','บันทึกกิจกรรม'],['library','📚','ตัวบ่งชี้และคลังหัวข้อ'],
   ['-','','3 · รายงาน PDF'],['reports','🖨️','สร้างรายงาน PDF'],['cover','🎨','ออกแบบหน้าปก'],['templates','🧩','เทมเพลตเอกสาร'],['archive','🗂️','คลังเอกสาร'],
   ['-','','4 · ส่งข้อมูลให้โรงเรียน'],['account','🔑','ลงชื่อเข้าใช้ (Google)'],['submit','📤','ส่งรายงานรายเดือน'],['mylog','✅','ตรวจสอบสถานะการส่ง'],
-  ['-','','5 · ฝ่ายบริหาร'],['hubdash','📊','แดชบอร์ดภาพรวม','staff'],['approve','✅','อนุมัติรายงาน','approve'],['track','📋','ติดตามการส่งรายงาน','staff'],['exec','📈','สรุปผู้บริหาร','staff'],['roles','👥','สิทธิ์ผู้ใช้','admin'],['hubset','🛠️','ตั้งค่าศูนย์รับรายงาน','admin'],
-  ['-','','6 · ระบบ'],['school','⚙️','ข้อมูลโรงเรียน'],['selftest','🩺','ตรวจระบบ / ทดสอบเครื่อง'],['backup','🔐','สำรองข้อมูล'],['help','❓','คู่มือใช้งาน']];
+  ['-','','5 · ฝ่ายบริหาร'],['hubdash','📊','แดชบอร์ดภาพรวม','staff'],['approve','✅','อนุมัติรายงาน','approve'],['track','📋','ติดตามการส่งรายงาน','staff'],['exec','📈','สรุปผู้บริหาร','staff'],
+  ['-','','6 · จัดการระบบ'],['sysadmin','🛡️','จัดการระบบ (ผู้ดูแล) 🔒','lock'],['roles','👥','สิทธิ์ผู้ใช้','sys'],['hubset','🛠️','ตั้งค่าศูนย์รับรายงาน','sys'],['school','⚙️','ข้อมูลโรงเรียน'],['backup','🔐','สำรองข้อมูล'],['selftest','🩺','ตรวจระบบ / ทดสอบเครื่อง'],['help','❓','คู่มือใช้งาน']];
 /* เมนูแสดงตามสิทธิ์: ครูทั่วไปไม่เห็นหน้าฝ่ายบริหาร · ถ้ายังไม่ได้เชื่อมศูนย์/ลงชื่อเข้าใช้ จะเห็นเฉพาะหน้าตั้งค่า */
 HR.navRefresh = () => {
   const nav = $('#nav'); if (!nav) return;
   const A = HR.signedIn ? HR.signedIn() : false, st = HR.isStaff && HR.isStaff(), ap = HR.canApprove && HR.canApprove(), ad = !!(A && HR.authInfo && HR.authInfo().admin), unk = A && HR.authInfo && HR.authInfo().admin === null;
-  const show = k => !k || (k==='staff' ? st || unk : k==='approve' ? ap || unk : k==='admin' ? ad || !A : true);
+  const show = k => !k || (k==='staff' ? st || unk : k==='approve' ? ap || unk : k==='sys' ? !!(HR.sysUnlocked && HR.sysUnlocked()) : true);
   let out = [], grp = null;
   HR.MENU.forEach(([h,i,t,k]) => { if (h==='-'){ grp = {t, items:[]}; out.push(grp); } else if (show(k)) (grp ? grp.items : out).push(`<a href="#${h}"><span>${i}</span>${t}</a>`); });
   nav.innerHTML = out.map(g => g.t ? (g.items.length ? `<div class="grp">${g.t}</div>${g.items.join('')}` : '') : g).join('');
@@ -1031,7 +1048,7 @@ HR.render = () => {
   old.replaceWith(view);
   try { HR.views[r](view, location.hash.slice(1).split('/')[1]); }
   catch(e){ console.error(e); view.innerHTML = `<div class="card">เกิดข้อผิดพลาดในการแสดงหน้า: ${esc(e.message)}<br><a href="#backup">ไปหน้าสำรองข้อมูล</a></div>`; }
-  $$('#nav a, #bottomnav a').forEach(a => a.classList.toggle('on', a.getAttribute('href')==='#'+r));
+  HR.navRefresh();
 };
 HR.refreshTop = () => {
   const s = $('#topClass');
@@ -2009,6 +2026,7 @@ HR.views.exec = el => {
 
 /* ---------- สิทธิ์ผู้ใช้ (ผู้ดูแล) ---------- */
 HR.views.roles = el => {
+  if (HR.sysGate(el)) return;
   if (gate(el, 'admin')) return;
   el.innerHTML = `<h1>สิทธิ์ผู้ใช้</h1><p class="sub">กำหนดผู้ที่ดูภาพรวมและอนุมัติรายงาน · ครูทุกคนที่มีบัญชี @${DOMAIN} ส่งรายงานของห้องที่ตนลงทะเบียนได้อยู่แล้ว ไม่ต้องเพิ่มที่นี่</p>
   <div class="card"><h2>เพิ่ม / แก้ไขสิทธิ์</h2><div class="form" id="rf2"><label class="f">อีเมล @${DOMAIN}<input name="email" type="email" placeholder="ชื่อ@${DOMAIN}"></label>${field('ชื่อ (ไม่บังคับ)','name','')}
@@ -2030,6 +2048,7 @@ HR.views.roles = el => {
 
 /* ---------- ตั้งค่าศูนย์รับรายงาน (ผู้ดูแล) ---------- */
 HR.views.hubset = el => {
+  if (HR.sysGate(el)) return;
   const h = HUB();
   el.innerHTML = `<h1>ตั้งค่าศูนย์รับรายงาน</h1><p class="sub">สำหรับผู้ดูแลระบบ ทำครั้งเดียว แล้วแจก “ลิงก์เข้าร่วม” หรือ “รหัสเชื่อมต่อ” ให้ครู</p>
   <div class="card"><div class="form" id="hf">${field('ลิงก์ Web App (ลงท้าย /exec)','url',h.url)}${field('OAuth Client ID (ลงท้าย .apps.googleusercontent.com)','oauthClient',h.oauthClient)}</div>
@@ -2109,6 +2128,60 @@ HR.views.selftest = el => {
         catch(e){ add('ศูนย์ยืนยันบัญชีของท่านได้', false, e.message, 'ตรวจ CLIENT_ID ในสคริปต์ต้องตรงกับ Client ID ในเว็บ และ Authorized JavaScript origins ต้องมี https://krittee12828-hub.github.io'); } } }
     lines.push({t:'ตรวจเสร็จ '+new Date().toLocaleTimeString('th-TH'), ok:null}); show(); };
   HR.actions(el, { run, copy: async () => { const tx = `ตรวจระบบ HOMEROOM · ${ua}\n` + lines.map(l=>`${l.ok===true?'[ผ่าน]':l.ok===false?'[ไม่ผ่าน]':'[ข้อสังเกต]'} ${l.t}${l.d?' — '+l.d:''}`).join('\n'); try { await navigator.clipboard.writeText(tx); HR.toast('คัดลอกแล้ว'); } catch(e){ HR.modal('ผลตรวจ', `<textarea readonly rows="10" style="width:100%">${esc(tx)}</textarea>`, [{text:'ปิด'}]); } } });
+};
+
+/* ---------- จัดการระบบ: ด่านรหัสผู้ดูแลเครื่อง ----------
+   รหัสเริ่มต้นเก็บเป็นค่าแฮช (PBKDF2) ไม่ใช่ข้อความจริง เปลี่ยนได้ในหน้า “จัดการระบบ”
+   หมายเหตุ: เป็นด่านกันการกดเข้าผิดหน้า/กันผู้ใช้ทั่วไป ไม่ใช่ความปลอดภัยที่แท้จริง (โค้ดหน้าเว็บเปิดอ่านได้)
+   สิทธิ์จริงของข้อมูลถูกตรวจที่ศูนย์รับรายงานด้วยบัญชี Google เสมอ */
+const ADM = 'hr69adm', SYSK = 'hr69_sys', DEFPASS = {salt:'hr69-sys-v1', hash:'BmgJhn3m5H/rpV92KITFbFooGvaCd8iV/rsnrkq9ivk='};
+const admRec = () => { try { const o = JSON.parse(localStorage.getItem(ADM)||'null'); return o && o.salt && o.hash ? o : null; } catch(e){ return null; } };
+const pbk = async (pw, salt) => { if (!(window.crypto && crypto.subtle)) throw new Error('ต้องเปิดผ่าน https หรือ Chrome จึงตรวจรหัสได้');
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
+  return btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', salt:new TextEncoder().encode(salt), iterations:120000, hash:'SHA-256'}, k, 256)))); };
+const admOk = async pw => { const r = admRec() || DEFPASS; return (await pbk(pw, r.salt)) === r.hash; };
+HR.sysUnlocked = () => { try { return +sessionStorage.getItem(SYSK) > Date.now(); } catch(e){ return false; } };
+const sysOpen = () => { try { sessionStorage.setItem(SYSK, String(Date.now()+30*60000)); } catch(e){} HR.navRefresh && HR.navRefresh(); };
+const sysClose = () => { try { sessionStorage.removeItem(SYSK); } catch(e){} HR.navRefresh && HR.navRefresh(); };
+let sysFails = 0, sysUntil = 0;
+HR.sysGate = el => {
+  if (HR.sysUnlocked()){ sysOpen(); return false; }   /* ต่ออายุอีก 30 นาทีทุกครั้งที่ใช้งาน */
+  el.innerHTML = `<h1>จัดการระบบ</h1><div class="card syslock"><div class="lockico">🔒</div><h2>ส่วนสำหรับผู้ดูแลระบบ</h2><p class="sub">ใส่รหัสผู้ดูแลเพื่อเข้าถึงการตั้งค่าศูนย์รับรายงาน สิทธิ์ผู้ใช้ และการจัดการระบบ</p>
+    <div class="form" style="grid-template-columns:1fr;max-width:26rem;margin:0 auto"><label class="f">รหัสผู้ดูแล<input id="sp" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label></div>
+    <p class="note" id="se" hidden></p><div class="row" style="justify-content:center;margin-top:12px"><button class="btn pink" id="so">ปลดล็อก</button></div></div>`;
+  const go = async () => { const e = $('#se', el); e.hidden = false;
+    if (Date.now() < sysUntil){ e.textContent = `ใส่ผิดหลายครั้ง รออีก ${Math.ceil((sysUntil-Date.now())/1000)} วินาที`; return; }
+    try { if (await admOk($('#sp', el).value)){ sysFails = 0; sysOpen(); HR.render(); return; } } catch(x){ e.textContent = x.message; return; }
+    if (++sysFails >= 5){ sysUntil = Date.now()+30000; sysFails = 0; } e.textContent = 'รหัสไม่ถูกต้อง'; $('#sp', el).select(); };
+  $('#so', el).onclick = go; $('#sp', el).onkeydown = ev => ev.key==='Enter' && go(); setTimeout(()=>$('#sp', el) && $('#sp', el).focus(), 50);
+  return true; };
+
+HR.views.sysadmin = el => {
+  if (HR.sysGate(el)) return;
+  const custom = !!admRec();
+  el.innerHTML = `<h1>จัดการระบบ</h1><p class="sub">ส่วนสำหรับผู้ดูแลระบบของโรงเรียน · ปลดล็อกอยู่ 30 นาที (ต่ออายุเมื่อใช้งาน)</p>
+  <div class="tiles">
+    <a class="tile" href="#roles"><span>👥</span><b>สิทธิ์ผู้ใช้</b><small>เพิ่ม/ถอนผู้อนุมัติ ผู้ดูภาพรวม ผู้ดูแล และกำหนดระดับชั้น</small></a>
+    <a class="tile" href="#hubset"><span>🛠️</span><b>ตั้งค่าศูนย์รับรายงาน</b><small>ลิงก์ Web App, Client ID, จำนวนห้อง, ลิงก์เข้าร่วมสำหรับครู</small></a>
+    <a class="tile" href="#selftest"><span>🩺</span><b>ตรวจระบบ</b><small>ตรวจเครื่อง การเชื่อมต่อ และเวอร์ชันโค้ด</small></a>
+    <a class="tile" href="#hubdash"><span>📊</span><b>แดชบอร์ดภาพรวม</b><small>การใช้งานและการส่งรายงานทั้งโรงเรียน</small></a>
+    ${A.sheetUrl?`<a class="tile" href="${esc(A.sheetUrl)}" target="_blank" rel="noopener noreferrer"><span>📗</span><b>Google Sheets</b><small>ข้อมูลที่ซิงก์อัตโนมัติ แยกตามปี/ภาคเรียน</small></a>`:''}
+  </div>
+  <div class="card"><h2>สถานะ</h2><p>ศูนย์รับรายงาน: ${connected()?'<span class="badge ok">เชื่อมต่อแล้ว</span>':'<span class="badge bad">ยังไม่ได้เชื่อมต่อ</span>'} · บัญชี Google: ${HR.signedIn()?`${esc(A.email)} <span class="badge ${A.admin?'ok':''}">${roleName()}</span>`:'<span class="badge">ยังไม่ได้ลงชื่อเข้าใช้</span>'}</p>
+    ${HR.signedIn()&&A.admin===false?'<p class="note">บัญชีนี้ยังไม่ใช่ผู้ดูแลบนศูนย์รับรายงาน จึงเพิ่ม/ถอนสิทธิ์และบันทึกจำนวนห้องขึ้นศูนย์ไม่ได้ (ตั้งค่า ADMINS ใน Code.gs)</p>':''}</div>
+  <div class="card"><h2>รหัสผู้ดูแล</h2><p class="sub">${custom?'ใช้รหัสที่ตั้งเองบนเครื่องนี้':'ใช้รหัสเริ่มต้น'} · รหัสที่เปลี่ยนมีผลเฉพาะเครื่อง/เบราว์เซอร์นี้ เครื่องอื่นยังใช้รหัสของตนเอง</p>
+    <div class="form" id="pf"><label class="f">รหัสเดิม<input name="old" type="password" autocomplete="off"></label><label class="f">รหัสใหม่ (อย่างน้อย 8 ตัว มีตัวอักษรและตัวเลข)<input name="n1" type="password" autocomplete="new-password"></label><label class="f">ยืนยันรหัสใหม่<input name="n2" type="password" autocomplete="new-password"></label></div>
+    <div class="row" style="margin-top:8px"><button class="btn pink" data-act="chg">เปลี่ยนรหัส</button>${custom?'<button class="btn ghost" data-act="rst">คืนค่ารหัสเริ่มต้น</button>':''}<button class="btn" data-act="lockNow">🔒 ล็อกการจัดการระบบ</button></div>
+    <p class="sub small">รหัสนี้เป็นด่านกันผู้ใช้ทั่วไปเข้าผิดหน้า ไม่ใช่ความปลอดภัยของข้อมูล ข้อมูลจริงถูกคุ้มครองด้วยบัญชี Google และสิทธิ์ที่ศูนย์รับรายงาน อย่าแจกรหัสนี้ให้ผู้ที่ไม่ใช่ผู้ดูแล</p></div>`;
+  HR.actions(el, {
+    chg: async () => { const d = formData($('#pf'));
+      try { if (!await admOk(d.old||'')) return HR.toast('รหัสเดิมไม่ถูกต้อง','bad');
+        if (!d.n1 || d.n1.length<8 || !/[A-Za-z\u0E00-\u0E7F]/.test(d.n1) || !/\d/.test(d.n1)) return HR.toast('รหัสใหม่ต้องยาวอย่างน้อย 8 ตัว และมีทั้งตัวอักษรและตัวเลข','bad',6000);
+        if (d.n1!==d.n2) return HR.toast('รหัสใหม่ไม่ตรงกัน','bad');
+        const salt = 'hr69-'+btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(12)))); localStorage.setItem(ADM, JSON.stringify({salt, hash: await pbk(d.n1, salt)})); HR.toast('เปลี่ยนรหัสแล้ว (เฉพาะเครื่องนี้)'); HR.render(); }
+      catch(e){ HR.toast(e.message,'bad',6000); } },
+    rst: async () => { if (!await HR.confirm('คืนค่ารหัสผู้ดูแลเป็นรหัสเริ่มต้นของระบบ?','คืนค่า')) return; try { localStorage.removeItem(ADM); } catch(e){} HR.toast('คืนค่าแล้ว'); HR.render(); },
+    lockNow: () => { sysClose(); HR.toast('ล็อกแล้ว'); HR.render(); } });
 };
 })();
 </script>
